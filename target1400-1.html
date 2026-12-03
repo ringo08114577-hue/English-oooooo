@@ -16,10 +16,14 @@
 .question:fullscreen .word,.question.focus-fullscreen .word{font-size:clamp(48px,13vw,112px);margin:clamp(28px,8vh,90px) 0 24px}
 .question:fullscreen .qmeta,.question.focus-fullscreen .qmeta{align-items:center}
 body.fullscreen-lock{overflow:hidden}
-#vocabPanel:fullscreen,#vocabPanel.vocab-fullscreen-fallback{width:100vw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;padding:20px 16px;border:0;border-radius:0;overflow-y:auto;background:radial-gradient(circle at 15% 0%,#1d3450 0,#101827 55%);z-index:10000}
+#vocabPanel:fullscreen,#vocabPanel.vocab-fullscreen-fallback{position:relative;width:100vw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;padding:10px;border:0;border-radius:0;overflow:hidden;background:radial-gradient(circle at 15% 0%,#1d3450 0,#101827 55%);z-index:10000}
 #vocabPanel.vocab-fullscreen-fallback{position:fixed;inset:0}
-#vocabPanel:fullscreen .table-scroll,#vocabPanel.vocab-fullscreen-fallback .table-scroll{max-height:calc(100dvh - 300px)}
-@media(max-width:720px){#vocabPanel:fullscreen,#vocabPanel.vocab-fullscreen-fallback{padding:14px 10px}}
+#vocabPanel:fullscreen > .toolbar:first-child,#vocabPanel.vocab-fullscreen-fallback > .toolbar:first-child{position:absolute;top:0;right:0;z-index:10002;margin:0;padding:0;pointer-events:none}
+#vocabPanel:fullscreen > .toolbar:first-child > div,#vocabPanel.vocab-fullscreen-fallback > .toolbar:first-child > div{display:none}
+#vocabPanel:fullscreen #vocabFullscreenToggle,#vocabPanel.vocab-fullscreen-fallback #vocabFullscreenToggle{position:fixed;top:10px;right:12px;z-index:10003;pointer-events:auto;box-shadow:0 2px 12px #0008}
+#vocabPanel:fullscreen .filters,#vocabPanel.vocab-fullscreen-fallback .filters,#vocabPanel:fullscreen #vocabCount,#vocabPanel.vocab-fullscreen-fallback #vocabCount,#vocabPanel:fullscreen .notice,#vocabPanel.vocab-fullscreen-fallback .notice{display:none!important}
+#vocabPanel:fullscreen .table-scroll,#vocabPanel.vocab-fullscreen-fallback .table-scroll{height:calc(100dvh - 20px);max-height:none;margin:0;overflow:auto}
+@media(max-width:720px){#vocabPanel:fullscreen,#vocabPanel.vocab-fullscreen-fallback{padding:6px}#vocabPanel:fullscreen .table-scroll,#vocabPanel.vocab-fullscreen-fallback .table-scroll{height:calc(100dvh - 12px)}}
 </style>
 </head>
 <body>
