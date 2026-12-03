@@ -576,7 +576,7 @@ document.addEventListener('keydown',event=>{
   }
 });
 
-const vocabHiddenMeanings=new Set();
+const vocabHiddenMeanings=new Set(WORDS.map(w=>w.n));
 function isFavorite(w){
   return !!(w&&Array.isArray(S.favorites)&&S.favorites.includes(w.w));
 }
