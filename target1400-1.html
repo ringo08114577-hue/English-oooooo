@@ -255,10 +255,11 @@ function showNoPool(kind,exhausted){
   const messages={
     unseen:'この範囲の未挑戦単語はすべて終わったよ。範囲を広げるか、別の出題モードに切り替えてね。',
     weak:exhausted?'この回の苦手単語を一巡したよ。出題モードを選び直すと、もう一度最初から練習できるよ。':'苦手として記録された単語はまだないよ。間違えた単語ができると、ここに出題されるよ。',
-    due:'今すぐ復習する予定の単語はないよ。復習時期が来ると、ここに出題されるよ。'
+    due:'今すぐ復習する予定の単語はないよ。復習時期が来ると、ここに出題されるよ。',
+    favorites:'お気に入りに登録した単語はまだないよ。単語検索や赤シートから☆を押して登録しよう。'
   };
-  $('qNo').textContent='—';$('qWord').textContent=kind==='unseen'?'未挑戦の単語はありません':kind==='weak'?'苦手な単語はありません':'復習予定の単語はありません';$('qKana').textContent='';
-  $('qStatus').textContent=kind==='unseen'?'未挑戦 0語':kind==='weak'?'苦手 0語':'復習対象 0語';
+  $('qNo').textContent='—';$('qWord').textContent=kind==='favorites'?'お気に入りはまだありません':kind==='unseen'?'未挑戦の単語はありません':kind==='weak'?'苦手な単語はありません':'復習予定の単語はありません';$('qKana').textContent='';updateFavoriteButtons();
+  $('qStatus').textContent=kind==='favorites'?'お気に入り 0語':kind==='unseen'?'未挑戦 0語':kind==='weak'?'苦手 0語':'復習対象 0語';
   $('meaningInput').value='';$('meaningInput').disabled=true;$('checkMeaning').disabled=true;
   $('showMeaning').disabled=true;$('markGood').disabled=true;$('markBad').disabled=true;
   $('meaningReveal').classList.add('hidden');$('selfRate').classList.add('hidden');$('nextQuestion').classList.add('hidden');
@@ -347,7 +348,7 @@ function showListenEmpty(kind,exhausted){
   $('spellingInput').value='';$('spellingInput').disabled=true;$('checkSpelling').disabled=true;$('revealSpelling').disabled=true;
   $('spellingReveal').classList.add('hidden');$('spellingRate').classList.add('hidden');$('nextListen').classList.add('hidden');
   $('spellGood').disabled=true;$('spellBad').disabled=true;
-  const msg=kind==='unseen'?'未挑戦単語はすべて終わったよ。意味当て・赤シートで判定した単語も共通で除外されるよ。':kind==='weak'?(exhausted?'この回の苦手単語を一巡したよ。':'苦手として記録された単語はまだないよ。'):'この条件に合う単語はありません。';
+  const msg=kind==='favorites'?'お気に入りに登録した単語はまだないよ。単語検索画面から☆を押して登録してね。':kind==='unseen'?'未挑戦単語はすべて終わったよ。意味当て・赤シートで判定した単語も共通で除外されるよ。':kind==='weak'?(exhausted?'この回の苦手単語を一巡したよ。':'苦手として記録された単語はまだないよ。'):'この条件に合う単語はありません。';
   $('listenMessage').textContent=msg;$('listenMessage').className='message good';
 }
 function chooseListen(autoSpeak){
@@ -402,9 +403,9 @@ function loadCardDeck(){
 function renderCard(){
   const kind=$('cardPool').value;
   if(!cardPool.length||cardPos>=cardPool.length){
-    const msg=!cardPool.length?(kind==='unseen'?'この範囲の未挑戦単語はありません。':kind==='weak'?'苦手として記録された単語はありません。':'この範囲に表示できる単語はありません。'):'この単語セットを一巡したよ。もう一度見るときは「表示」を押してね。';
+    const msg=!cardPool.length?(kind==='favorites'?'お気に入りに登録した単語はまだないよ。☆を押して登録してね。':kind==='unseen'?'この範囲の未挑戦単語はありません。':kind==='weak'?'苦手として記録された単語はありません。':'この範囲に表示できる単語はありません。'):'この単語セットを一巡したよ。もう一度見るときは「表示」を押してね。';
     $('cNo').textContent='—';$('cardPosition').textContent=cardPool.length+' / '+cardPool.length;$('cardWord').textContent=cardPos>=cardPool.length&&cardPool.length?'一巡完了':'単語がありません';$('cardKana').textContent='';$('cardMeaning').classList.add('hidden');$('cardMessage').textContent=msg;$('cardMessage').className='message good';
-    $('cardKnow').disabled=true;$('cardUnclear').disabled=true;$('cardNext').disabled=true;$('toggleCardMeaning').disabled=true;return;
+    $('cardKnow').disabled=true;$('cardUnclear').disabled=true;$('cardNext').disabled=true;$('toggleCardMeaning').disabled=true;updateFavoriteButtons();return;
   }
   const w=cardPool[cardPos];updateFavoriteButtons();cardRated=false;$('cardKnow').disabled=false;$('cardUnclear').disabled=false;$('cardNext').disabled=false;$('toggleCardMeaning').disabled=false;$('cardMessage').textContent='';$('cardPosition').textContent=(cardPos+1)+' / '+cardPool.length;$('cNo').textContent=w.n;
   $('cardWord').textContent=w.w;$('cardKana').textContent='カタカナ発音（目安）：'+KANA[w.n-1];$('cardWord').style.fontSize='clamp('+(30*cardFont)+'px, '+(7*cardFont)+'vw, '+(55*cardFont)+'px)';
