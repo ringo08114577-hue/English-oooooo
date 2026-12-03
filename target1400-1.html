@@ -16,6 +16,10 @@
 .question:fullscreen .word,.question.focus-fullscreen .word{font-size:clamp(48px,13vw,112px);margin:clamp(28px,8vh,90px) 0 24px}
 .question:fullscreen .qmeta,.question.focus-fullscreen .qmeta{align-items:center}
 body.fullscreen-lock{overflow:hidden}
+#vocabPanel:fullscreen,#vocabPanel.vocab-fullscreen-fallback{width:100vw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;padding:20px 16px;border:0;border-radius:0;overflow-y:auto;background:radial-gradient(circle at 15% 0%,#1d3450 0,#101827 55%);z-index:10000}
+#vocabPanel.vocab-fullscreen-fallback{position:fixed;inset:0}
+#vocabPanel:fullscreen .table-scroll,#vocabPanel.vocab-fullscreen-fallback .table-scroll{max-height:calc(100dvh - 300px)}
+@media(max-width:720px){#vocabPanel:fullscreen,#vocabPanel.vocab-fullscreen-fallback{padding:14px 10px}}
 </style>
 </head>
 <body>
@@ -137,7 +141,7 @@ body.fullscreen-lock{overflow:hidden}
 </section>
 
 <section id="vocabPanel" class="panel hidden">
-  <div class="toolbar"><div><h2 class="section-title">⭐ お気に入り・🔎 単語検索</h2><div class="hint">英単語・日本語の意味・番号・カタカナ発音から検索できるよ。</div></div></div>
+  <div class="toolbar"><div><h2 class="section-title">⭐ お気に入り・🔎 単語検索</h2><div class="hint">英単語・日本語の意味・番号・カタカナ発音から検索できるよ。</div></div><button id="vocabFullscreenToggle" class="small-btn subtle" type="button" aria-pressed="false">⛶ 全画面表示</button></div>
   <div class="filters">
     <div class="field"><label for="vocabSearch">単語を検索</label><input id="vocabSearch" type="search" placeholder="例：acquire / 手に入れる / 328"></div>
     <div class="field"><label for="vocabFilter">表示する単語</label><select id="vocabFilter"><option value="all">すべての単語</option><option value="favorites">お気に入りだけ</option></select></div>
@@ -573,9 +577,51 @@ document.addEventListener('keydown',event=>{
       document.body.classList.remove('fullscreen-lock');
       refreshFullscreenButtons();
     }
+    const vocabPanel=$('vocabPanel');
+    if(vocabPanel&&vocabPanel.classList.contains('vocab-fullscreen-fallback')){
+      vocabPanel.classList.remove('vocab-fullscreen-fallback');
+      document.body.classList.remove('fullscreen-lock');
+      updateVocabFullscreenButton();
+    }
   }
 });
 
+function updateVocabFullscreenButton(){
+  const panel=$('vocabPanel'),button=$('vocabFullscreenToggle');
+  if(!panel||!button)return;
+  const active=panel.classList.contains('vocab-fullscreen-fallback')||document.fullscreenElement===panel;
+  button.textContent=active?'⤢ 全画面を終了':'⛶ 全画面表示';
+  button.setAttribute('aria-pressed',active?'true':'false');
+}
+async function toggleVocabFullscreen(){
+  const panel=$('vocabPanel');
+  if(panel.classList.contains('vocab-fullscreen-fallback')){
+    panel.classList.remove('vocab-fullscreen-fallback');
+    document.body.classList.remove('fullscreen-lock');
+    updateVocabFullscreenButton();
+    return;
+  }
+  if(document.fullscreenElement===panel){
+    try{await document.exitFullscreen();}catch(e){}
+    updateVocabFullscreenButton();
+    return;
+  }
+  if(document.fullscreenElement){
+    try{await document.exitFullscreen();}catch(e){}
+  }
+  if(panel.requestFullscreen){
+    try{
+      await panel.requestFullscreen();
+      updateVocabFullscreenButton();
+      return;
+    }catch(e){}
+  }
+  panel.classList.add('vocab-fullscreen-fallback');
+  document.body.classList.add('fullscreen-lock');
+  updateVocabFullscreenButton();
+}
+$('vocabFullscreenToggle').addEventListener('click',toggleVocabFullscreen);
+document.addEventListener('fullscreenchange',updateVocabFullscreenButton);
 const vocabHiddenMeanings=new Set(WORDS.map(w=>w.n));
 function isFavorite(w){
   return !!(w&&Array.isArray(S.favorites)&&S.favorites.includes(w.w));
