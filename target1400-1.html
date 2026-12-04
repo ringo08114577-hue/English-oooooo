@@ -24,6 +24,41 @@ body.fullscreen-lock{overflow:hidden}
 #vocabPanel:fullscreen .filters,#vocabPanel.vocab-fullscreen-fallback .filters,#vocabPanel:fullscreen #vocabCount,#vocabPanel.vocab-fullscreen-fallback #vocabCount,#vocabPanel:fullscreen .notice,#vocabPanel.vocab-fullscreen-fallback .notice{display:none!important}
 #vocabPanel:fullscreen .table-scroll,#vocabPanel.vocab-fullscreen-fallback .table-scroll{height:calc(100dvh - 20px);max-height:none;margin:0;overflow:auto}
 @media(max-width:720px){#vocabPanel:fullscreen,#vocabPanel.vocab-fullscreen-fallback{padding:6px}#vocabPanel:fullscreen .table-scroll,#vocabPanel.vocab-fullscreen-fallback .table-scroll{height:calc(100dvh - 12px)}}
+
+@media(max-width:720px){
+  body.study-feedback-mode .wrap{max-width:none;padding:6px 8px 8px}
+  body.study-feedback-mode .top,
+  body.study-feedback-mode .stats,
+  body.study-feedback-mode .tabs,
+  body.study-feedback-mode #studyPanel>.toolbar,
+  body.study-feedback-mode #studyPanel>.filters,
+  body.study-feedback-mode #studyPanel>.range-note,
+  body.study-feedback-mode #studyPanel>p.hint{display:none!important}
+  body.study-feedback-mode #studyPanel{margin:0;padding:0;border:0;border-radius:0;background:none}
+  body.study-feedback-mode #studyPanel .question{
+    display:flex;flex-direction:column;justify-content:center;gap:5px;
+    width:100%;min-height:calc(100dvh - 14px);margin:0;padding:12px 12px;
+    border-radius:14px;overflow:visible
+  }
+  body.study-feedback-mode #studyPanel .qmeta{font-size:11px;align-items:center}
+  body.study-feedback-mode #studyPanel .qmeta .fullscreen-toggle{padding:5px 8px;font-size:11px}
+  body.study-feedback-mode #studyPanel .word{font-size:clamp(40px,11vw,54px);line-height:1.08;margin:7px 0 2px}
+  body.study-feedback-mode #studyPanel .pronunciation{font-size:16px;margin:0 auto 2px}
+  body.study-feedback-mode #studyPanel .phonetic-note,
+  body.study-feedback-mode #studyPanel #meaningAnswer,
+  body.study-feedback-mode #studyPanel .question>.hint,
+  body.study-feedback-mode #studyPanel .memo,
+  body.study-feedback-mode #studyPanel #playSlow,
+  body.study-feedback-mode #studyPanel #studyFavorite{display:none!important}
+  body.study-feedback-mode #studyPanel .audio-row{margin:2px 0;gap:5px}
+  body.study-feedback-mode #studyPanel #playNormal{padding:7px 12px;font-size:13px}
+  body.study-feedback-mode #studyPanel .reveal{font-size:20px;margin:3px auto;padding:8px 9px}
+  body.study-feedback-mode #studyPanel .rating{display:flex;flex-direction:row;gap:7px;margin:3px auto 0;width:100%}
+  body.study-feedback-mode #studyPanel .rating button{flex:1;min-width:0;padding:10px 6px;font-size:14px}
+  body.study-feedback-mode #studyPanel .message{min-height:0;margin:3px 0;font-size:12px;line-height:1.35}
+  body.study-feedback-mode #studyPanel .next-row{margin:3px 0 0}
+  body.study-feedback-mode #studyPanel #nextQuestion{width:100%;padding:11px 12px;font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -253,6 +288,7 @@ function updateMemo(){const d=current?wordRecord(current.w):null;$('wordMemo').v
 function setQuestion(w){
   const shouldFocus=studyQuestionInitialized;
   studyQuestionInitialized=true;
+  document.body.classList.remove('study-feedback-mode');
   current=w;phase='asking';if(!reviewMode)studySeenThisRun.add(w.w);
   $('qNo').textContent=w.n;$('qWord').textContent=w.w;$('qKana').textContent='カタカナ発音（目安）：'+KANA[w.n-1];$('qWord').classList.remove('hidden-word');updateFavoriteButtons();
   $('qStatus').textContent=reviewMode?('復習 '+(reviewQueueIndex+1)+' / '+reviewQueue.length):$('pool').selectedOptions[0].textContent;
@@ -265,6 +301,7 @@ function setQuestion(w){
   if($('autoPlay')&&$('autoPlay').checked)speak(w.w,.9);
 }
 function showNoPool(kind,exhausted){
+  document.body.classList.remove('study-feedback-mode');
   current=null;phase='finished';
   const messages={
     unseen:'この範囲の未挑戦単語はすべて終わったよ。範囲を広げるか、別の出題モードに切り替えてね。',
@@ -296,7 +333,7 @@ function newQuestion(forced){
   if(w)setQuestion(w);
 }
 function revealMeaning(){
-  if(phase!=='asking')return;phase='revealed';
+  if(phase!=='asking')return;phase='revealed';document.body.classList.add('study-feedback-mode');
   $('meaningReveal').textContent=current.m;$('meaningReveal').classList.remove('hidden');
   $('selfRate').classList.remove('hidden');$('checkMeaning').disabled=true;$('showMeaning').disabled=true;
   $('message').textContent='意味を確認して、自分の記憶に合わせて判定しよう。';
@@ -312,6 +349,7 @@ function finish(w,ok,kind){
   const entry={word:w.w,meaning:w.m,ok:!!ok,time:now(),kind:kind||'meaning'};
   S.history.unshift(entry);S.history=S.history.slice(0,60);
   if(kind==='meaning'){
+    document.body.classList.add('study-feedback-mode');
     $('message').textContent=ok?'✅ 正解！ 次の復習は '+intervals[d.level]+'日後が目安。':'📌 今回は復習に回そう。正解：'+w.m;
     $('message').className=ok?'message good':'message bad';
     $('nextQuestion').classList.remove('hidden');$('meaningInput').disabled=true;$('checkMeaning').disabled=true;
@@ -328,12 +366,13 @@ $('checkMeaning').onclick=()=>{
   const d=wordRecord(current.w);const candidates=current.m.split(/[、,，\\/；;]/).concat(d.answers);
   const ok=candidates.some(v=>{const c=norm(v);return c&&(input===c||(input.length>=2&&(c.includes(input)||input.includes(c))));});
   if(ok){$('meaningReveal').textContent=current.m;$('meaningReveal').classList.remove('hidden');$('showMeaning').disabled=true;finish(current,true,'meaning');}
-  else{phase='revealed';$('meaningReveal').textContent=current.m;$('meaningReveal').classList.remove('hidden');$('selfRate').classList.remove('hidden');$('checkMeaning').disabled=true;$('showMeaning').disabled=true;$('message').textContent='入力した答えは登録された意味と一致しなかったよ。確認して判定しよう。';$('message').className='message bad';}
+  else{phase='revealed';document.body.classList.add('study-feedback-mode');$('meaningReveal').textContent=current.m;$('meaningReveal').classList.remove('hidden');$('selfRate').classList.remove('hidden');$('checkMeaning').disabled=true;$('showMeaning').disabled=true;$('message').textContent='入力した答えは登録された意味と一致しなかったよ。確認して判定しよう。';$('message').className='message bad';}
 };
 $('showMeaning').onclick=revealMeaning;
 $('markGood').onclick=()=>{if(current&&phase==='revealed'){finish(current,true,'meaning');$('markBad').disabled=true;$('meaningInput').blur();}};
 $('markBad').onclick=()=>{if(current&&phase==='revealed'){finish(current,false,'meaning');$('markGood').disabled=true;$('meaningInput').blur();}};
 function showReviewFinished(){
+  document.body.classList.remove('study-feedback-mode');
   reviewMode=false;reviewQueue=[];reviewQueueIndex=0;current=null;phase='finished';
   $('qNo').textContent='—';$('qWord').textContent='復習リストを一巡したよ';$('qKana').textContent='';$('qStatus').textContent='復習完了';
   $('meaningInput').value='';$('meaningInput').disabled=true;$('checkMeaning').disabled=true;$('showMeaning').disabled=true;$('markGood').disabled=true;$('markBad').disabled=true;
@@ -485,6 +524,7 @@ function dueLabel(d){
   const hours=Math.ceil(diff/3600000);return hours<24?'あと '+hours+'時間':'あと '+Math.ceil(hours/24)+'日';
 }
 function showNoReview(){
+  document.body.classList.remove('study-feedback-mode');
   reviewMode=false;reviewQueue=[];reviewQueueIndex=0;current=null;phase='finished';
   $('qNo').textContent='—';$('qWord').textContent='復習対象の単語はありません';$('qKana').textContent='';$('qStatus').textContent='復習対象 0語';
   $('meaningInput').value='';$('meaningInput').disabled=true;$('checkMeaning').disabled=true;$('showMeaning').disabled=true;$('markGood').disabled=true;$('markBad').disabled=true;
