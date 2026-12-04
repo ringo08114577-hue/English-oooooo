@@ -61,6 +61,69 @@ body.fullscreen-lock{overflow:hidden}
   body.study-feedback-mode #studyPanel .next-row{margin:1px 0 0}
   body.study-feedback-mode #studyPanel #nextQuestion{width:100%;padding:8px 10px;font-size:14px}
 }
+
+/* Keep the normal question screen visually close to the feedback screen on phones. */
+@media(max-width:720px){
+  body:not(.study-feedback-mode) .wrap{padding:9px 8px 18px}
+  body:not(.study-feedback-mode) .top{gap:6px}
+  body:not(.study-feedback-mode) .brand h1{font-size:22px}
+  body:not(.study-feedback-mode) .brand p{font-size:11px;margin-top:1px}
+  body:not(.study-feedback-mode) .save-pill{font-size:10px;padding:4px 8px}
+  body:not(.study-feedback-mode) .stats{gap:6px;margin:10px 0}
+  body:not(.study-feedback-mode) .stat{padding:7px 9px;border-radius:12px}
+  body:not(.study-feedback-mode) .stat label{font-size:10px}
+  body:not(.study-feedback-mode) .stat strong{font-size:21px}
+  body:not(.study-feedback-mode) .stat small{font-size:10px}
+  body:not(.study-feedback-mode) .tabs{gap:5px;margin:8px 0}
+  body:not(.study-feedback-mode) .tab{padding:7px 9px;font-size:12px}
+  body:not(.study-feedback-mode) #studyPanel.panel{padding:10px;margin:8px 0;border-radius:14px}
+  body:not(.study-feedback-mode) #studyPanel>.toolbar{gap:5px}
+  body:not(.study-feedback-mode) #studyPanel .section-title{font-size:15px}
+  body:not(.study-feedback-mode) #studyPanel>.toolbar .hint{font-size:11px}
+  body:not(.study-feedback-mode) #studyPanel>.filters{gap:6px;margin:8px 0}
+  body:not(.study-feedback-mode) #studyPanel .field label{font-size:11px;margin-bottom:2px}
+  body:not(.study-feedback-mode) #studyPanel input,
+  body:not(.study-feedback-mode) #studyPanel select{padding:8px 9px;font-size:13px}
+  body:not(.study-feedback-mode) #studyPanel .range-note,
+  body:not(.study-feedback-mode) #studyPanel>p.hint{font-size:11px;line-height:1.35;margin:5px 0}
+  body:not(.study-feedback-mode) #studyPanel .question{margin:8px 0 0;padding:12px 10px;border-radius:13px}
+  body:not(.study-feedback-mode) #studyPanel .qmeta{font-size:11px}
+  body:not(.study-feedback-mode) #studyPanel .qmeta .fullscreen-toggle{padding:4px 7px;font-size:10px}
+  body:not(.study-feedback-mode) #studyPanel .word{font-size:clamp(36px,9vw,48px);line-height:1.06;margin:9px 0 4px}
+  body:not(.study-feedback-mode) #studyPanel .pronunciation{font-size:15px;margin:0 auto 5px}
+  body:not(.study-feedback-mode) #studyPanel .phonetic-note{font-size:11px}
+  body:not(.study-feedback-mode) #studyPanel .audio-row{gap:5px;margin:7px 0}
+  body:not(.study-feedback-mode) #studyPanel .audio-row button{padding:7px 9px;font-size:12px}
+  body:not(.study-feedback-mode) #studyPanel .favorite-button{min-width:0}
+  body:not(.study-feedback-mode) #studyPanel .answer-area{margin:8px auto 0}
+  body:not(.study-feedback-mode) #studyPanel .answer-area label{font-size:11px;margin-bottom:3px}
+  body:not(.study-feedback-mode) #studyPanel .answer-actions{gap:6px;margin-top:6px}
+  body:not(.study-feedback-mode) #studyPanel .answer-actions button{padding:8px 7px;font-size:13px}
+  body:not(.study-feedback-mode) #studyPanel .reveal{font-size:19px;line-height:1.3;margin:6px auto;padding:8px 9px}
+  body:not(.study-feedback-mode) #studyPanel .rating{gap:6px;margin:6px auto 0}
+  body:not(.study-feedback-mode) #studyPanel .rating button{padding:9px 6px;font-size:13px}
+  body:not(.study-feedback-mode) #studyPanel .question>.hint{font-size:10px;line-height:1.3;margin:6px 0}
+  body:not(.study-feedback-mode) #studyPanel .message{min-height:22px;margin-top:6px;font-size:12px}
+  body:not(.study-feedback-mode) #studyPanel .next-row{margin-top:6px}
+  body:not(.study-feedback-mode) #studyPanel #nextQuestion{padding:9px 10px;font-size:14px}
+  body:not(.study-feedback-mode) #studyPanel .memo{margin:10px auto 0;padding-top:8px}
+  body:not(.study-feedback-mode) #studyPanel .memo textarea{min-height:54px;padding:8px;font-size:12px}
+  body:not(.study-feedback-mode) #studyPanel .memo .toolbar{gap:5px}
+  body:not(.study-feedback-mode) #studyPanel .memo .toolbar .hint{font-size:10px}
+}
+/* Slightly relax feedback spacing so the transition does not feel abrupt. */
+@media(max-width:720px){
+  body.study-feedback-mode #studyPanel .question{gap:4px;padding:10px 10px}
+  body.study-feedback-mode #studyPanel .word{font-size:clamp(36px,9vw,48px);line-height:1.06;margin:7px 0 3px}
+  body.study-feedback-mode #studyPanel .pronunciation{font-size:15px}
+  body.study-feedback-mode #studyPanel .reveal{font-size:19px;line-height:1.3;margin:4px auto;padding:8px 9px}
+  body.study-feedback-mode #studyPanel .rating{gap:6px;margin:4px auto 0}
+  body.study-feedback-mode #studyPanel .rating button{padding:9px 6px;font-size:13px}
+  body.study-feedback-mode #studyPanel .message{font-size:12px;line-height:1.3;margin:3px 0}
+  body.study-feedback-mode #studyPanel .next-row{margin:3px 0 0}
+  body.study-feedback-mode #studyPanel #nextQuestion{padding:9px 10px;font-size:14px}
+}
+
 </style>
 </head>
 <body>
