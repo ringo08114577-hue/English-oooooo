@@ -29,15 +29,17 @@ body.fullscreen-lock{overflow:hidden}
   body.study-feedback-mode .wrap{max-width:none;padding:6px 8px 8px}
   body.study-feedback-mode .top,
   body.study-feedback-mode .stats,
-  body.study-feedback-mode .tabs,
   body.study-feedback-mode #studyPanel>.toolbar,
   body.study-feedback-mode #studyPanel>.filters,
   body.study-feedback-mode #studyPanel>.range-note,
   body.study-feedback-mode #studyPanel>p.hint{display:none!important}
+  body.study-feedback-mode .tabs{display:flex!important;flex-wrap:nowrap;overflow-x:auto;gap:5px;margin:4px 0 6px;padding:0 0 2px;scrollbar-width:none}
+  body.study-feedback-mode .tabs::-webkit-scrollbar{display:none}
+  body.study-feedback-mode .tabs .tab{flex:0 0 auto;white-space:nowrap;padding:6px 9px;font-size:12px}
   body.study-feedback-mode #studyPanel{margin:0;padding:0;border:0;border-radius:0;background:none}
   body.study-feedback-mode #studyPanel .question{
     display:flex;flex-direction:column;justify-content:center;gap:5px;
-    width:100%;min-height:calc(100dvh - 14px);margin:0;padding:12px 12px;
+    width:100%;min-height:calc(100dvh - 62px);margin:0;padding:12px 12px;
     border-radius:14px;overflow:visible
   }
   body.study-feedback-mode #studyPanel .qmeta{font-size:11px;align-items:center}
