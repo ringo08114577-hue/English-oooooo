@@ -251,6 +251,10 @@ body.fullscreen-lock{overflow:hidden}
     <div class="field"><label for="vocabFilter">表示する単語</label><select id="vocabFilter"><option value="all">すべての単語</option><option value="favorites">お気に入りだけ</option></select></div>
     <div class="field"><label for="vocabSort">並び順</label><select id="vocabSort"><option value="number">番号順</option><option value="word">アルファベット順</option><option value="favorites">お気に入りを先に</option></select></div>
   </div>
+  <div id="vocabFavoriteSheetControls" class="toolbar" style="margin:8px 0;display:none">
+    <span class="hint">お気に入りの意味をまとめて切り替え</span>
+    <button id="vocabFavoriteSheetToggle" class="small-btn subtle" type="button" aria-pressed="true">赤シートを外す（全体）</button>
+  </div>
   <p class="hint" id="vocabCount" aria-live="polite" style="margin:10px 0">1400語</p>
   <div class="table-scroll"><table class="vocab"><thead><tr><th>No.</th><th>英単語</th><th>意味（単語ごとに隠せる）</th><th>お気に入り</th><th>練習</th></tr></thead><tbody id="vocabRows"></tbody></table></div>
   <p class="notice">☆を押すとお気に入りに登録、★を押すと解除できるよ。「練習」から意味当ての問題に進めるよ。お気に入りはこの端末に保存され、学習データの書き出しにも含まれるよ。</p>
@@ -773,6 +777,13 @@ function drawVocab(){
   else if(sort==='favorites')rows.sort((a,b)=>(Number(isFavorite(b))-Number(isFavorite(a)))||a.n-b.n);
   else rows.sort((a,b)=>a.n-b.n);
   $('vocabCount').textContent='検索結果：'+rows.length+'語 ／ お気に入り：'+(S.favorites||[]).length+'語';
+  const favoriteWords=WORDS.filter(isFavorite);
+  const allFavoriteMeaningsHidden=favoriteWords.length>0&&favoriteWords.every(w=>vocabHiddenMeanings.has(w.n));
+  const favoriteSheetControls=$('vocabFavoriteSheetControls');
+  favoriteSheetControls.style.display=favoritesOnly&&favoriteWords.length?'flex':'none';
+  const favoriteSheetButton=$('vocabFavoriteSheetToggle');
+  favoriteSheetButton.textContent=allFavoriteMeaningsHidden?'赤シートを外す（全体）':'赤シートをかける（全体）';
+  favoriteSheetButton.setAttribute('aria-pressed',allFavoriteMeaningsHidden?'true':'false');
   $('vocabRows').innerHTML=rows.length?rows.map(w=>{
     const fav=isFavorite(w),hidden=vocabHiddenMeanings.has(w.n);
     return '<tr><td class="number">'+w.n+'</td><td><div class="vocab-word-line"><strong>'+escapeHtml(w.w)+'</strong><button class="small-btn subtle vocab-audio-button" type="button" data-vocab-audio="'+w.n+'" aria-label="'+escapeHtml(w.w)+'の発音を再生">🔊</button></div></td><td class="vocab-meaning-cell"><span class="vocab-meaning'+(hidden?' redsheet':'')+'">'+escapeHtml(w.m)+'</span><button class="small-btn subtle meaning-sheet-button" type="button" data-vocab-meaning="'+w.n+'" aria-pressed="'+(hidden?'true':'false')+'">'+(hidden?'赤シートを外す':'赤シートで隠す')+'</button></td><td><button class="small-btn '+(fav?'green':'subtle')+'" data-vocab-favorite="'+w.n+'" aria-label="'+(fav?'お気に入りを解除':'お気に入りに登録')+'">'+(fav?'★':'☆')+'</button></td><td><button class="small-btn primary" data-vocab-study="'+w.n+'">練習</button></td></tr>';
@@ -781,6 +792,15 @@ function drawVocab(){
     const w=WORDS.find(x=>x.n===Number(b.dataset.vocabAudio));
     if(w)speak(w.w,.9);
   });
+  favoriteSheetButton.onclick=()=>{
+    const favorites=WORDS.filter(isFavorite);
+    const hideAll=!(favorites.length&&favorites.every(w=>vocabHiddenMeanings.has(w.n)));
+    favorites.forEach(w=>{
+      if(hideAll)vocabHiddenMeanings.add(w.n);
+      else vocabHiddenMeanings.delete(w.n);
+    });
+    drawVocab();
+  };
   document.querySelectorAll('[data-vocab-meaning]').forEach(b=>b.onclick=()=>{
     const n=Number(b.dataset.vocabMeaning);
     if(vocabHiddenMeanings.has(n))vocabHiddenMeanings.delete(n);else vocabHiddenMeanings.add(n);
