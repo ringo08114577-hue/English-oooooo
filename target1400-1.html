@@ -257,7 +257,7 @@ body.fullscreen-lock{overflow:hidden}
   <div class="filters">
     <div class="field"><label for="vocabSearch">単語を検索</label><input id="vocabSearch" type="search" placeholder="例：acquire / 手に入れる / 328"></div>
     <div class="field"><label for="vocabFilter">表示する単語</label><select id="vocabFilter"><option value="all">すべての単語</option><option value="favorites">お気に入りだけ</option></select></div>
-    <div class="field"><label for="vocabSort">並び順</label><select id="vocabSort"><option value="number">番号順</option><option value="word">アルファベット順</option><option value="favorites">お気に入りを先に</option></select></div>
+    <div class="field"><label for="vocabSort">並び順</label><select id="vocabSort"><option value="number">番号順</option><option value="word">アルファベット順</option><option value="favorites">お気に入りを先に</option><option value="random">ランダム</option></select></div>
   </div>
   <div id="vocabFavoriteSheetControls" class="toolbar" style="margin:8px 0;display:none">
     <span class="hint">お気に入りの意味をまとめて切り替え</span>
@@ -797,6 +797,7 @@ function toggleFavorite(w){
   updateFavoriteButtons();
   drawVocab();
 }
+const vocabRandomKeys=new Map(WORDS.map(w=>[w.n,Math.random()]));
 function drawVocab(){
   const query=norm($('vocabSearch').value);
   const favoritesOnly=$('vocabFilter').value==='favorites';
@@ -809,6 +810,7 @@ function drawVocab(){
   const sort=$('vocabSort').value;
   if(sort==='word')rows.sort((a,b)=>a.w.localeCompare(b.w));
   else if(sort==='favorites')rows.sort((a,b)=>(Number(isFavorite(b))-Number(isFavorite(a)))||a.n-b.n);
+  else if(sort==='random')rows.sort((a,b)=>(vocabRandomKeys.get(a.n)||0)-(vocabRandomKeys.get(b.n)||0));
   else rows.sort((a,b)=>a.n-b.n);
   $('vocabCount').textContent='検索結果：'+rows.length+'語 ／ お気に入り：'+(S.favorites||[]).length+'語';
   const favoriteWords=WORDS.filter(isFavorite);
