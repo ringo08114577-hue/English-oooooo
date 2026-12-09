@@ -241,6 +241,13 @@ body.fullscreen-lock{overflow:hidden}
   <div class="progress-row"><div class="toolbar"><span>定着した単語</span><b id="masteredPercent">0%</b></div><div class="meter"><span id="masteredBar" style="width:0%"></span></div></div>
   <h3>最近の学習</h3><div id="historyList" class="history"></div>
   <h3 style="margin-top:22px">お気に入りの履歴</h3><p class="hint">お気に入りに登録したとき・解除したときの記録だよ。</p><div id="favoriteHistoryList" class="history"></div>
+  <h3 style="margin-top:22px">⭐ お気に入り単語の復習記録</h3><p class="hint">お気に入りに登録中の単語を解いた結果だけを、通常の学習記録とは別に記録するよ。</p>
+  <div class="grid2">
+    <div class="panel"><div class="muted">解いた回数</div><div class="kpi" id="favoriteReviewAttempts">0</div></div>
+    <div class="panel"><div class="muted">正解した回数</div><div class="kpi" id="favoriteReviewCorrect">0</div></div>
+    <div class="panel"><div class="muted">要復習の回数</div><div class="kpi" id="favoriteReviewWrong">0</div></div>
+  </div>
+  <div id="favoriteReviewHistoryList" class="history"></div>
   <div class="foot"><button id="exportData" class="subtle">💾 学習データを書き出す</button><button id="importDataBtn" class="subtle">📥 データを読み込む</button><input type="file" id="importDataFile" accept="application/json" class="hidden"></div>
   <p class="notice">データはこのブラウザ内に保存されるよ。別の端末へ移すときは「書き出す」→新しい端末で「読み込む」を使ってね。</p>
 </section>
@@ -272,11 +279,11 @@ const OLD_KEY='target1400_powerup_save_v1';
 const $=id=>document.getElementById(id);
 const now=()=>Date.now();
 const intervals=[0,1,3,7,14,30];
-function blankState(){return {words:{},attempts:0,correct:0,streak:0,points:0,history:[],favorites:[],favoriteHistory:[],rangeStart:1,rangeEnd:1400};}
+function blankState(){return {words:{},attempts:0,correct:0,streak:0,points:0,history:[],favorites:[],favoriteHistory:[],favoriteReviewHistory:[],rangeStart:1,rangeEnd:1400};}
 function loadState(){
   try{
     const current=localStorage.getItem(SAVE_KEY);
-    if(current){const v=JSON.parse(current);const state=Object.assign(blankState(),v);state.favorites=Array.isArray(state.favorites)?state.favorites.filter(x=>typeof x==='string'):[];state.favoriteHistory=Array.isArray(state.favoriteHistory)?state.favoriteHistory.filter(h=>h&&typeof h.word==='string'&&(h.action==='added'||h.action==='removed')):[];return state;}
+    if(current){const v=JSON.parse(current);const state=Object.assign(blankState(),v);state.favorites=Array.isArray(state.favorites)?state.favorites.filter(x=>typeof x==='string'):[];state.favoriteHistory=Array.isArray(state.favoriteHistory)?state.favoriteHistory.filter(h=>h&&typeof h.word==='string'&&(h.action==='added'||h.action==='removed')):[];state.favoriteReviewHistory=Array.isArray(state.favoriteReviewHistory)?state.favoriteReviewHistory.filter(h=>h&&typeof h.word==='string'&&typeof h.ok==='boolean'):[];return state;}
     const old=JSON.parse(localStorage.getItem(OLD_KEY)||'{}');
     const s=blankState();
     s.attempts=Number(old.attempts)||0;s.correct=Number(old.correct)||0;s.streak=Number(old.streak)||0;s.points=Number(old.points)||0;
@@ -418,6 +425,11 @@ function finish(w,ok,kind){
   d.last=now();
   const entry={word:w.w,meaning:w.m,ok:!!ok,time:now(),kind:kind||'meaning'};
   S.history.unshift(entry);S.history=S.history.slice(0,60);
+  if(isFavorite(w)){
+    if(!Array.isArray(S.favoriteReviewHistory))S.favoriteReviewHistory=[];
+    S.favoriteReviewHistory.unshift(entry);
+    S.favoriteReviewHistory=S.favoriteReviewHistory.slice(0,300);
+  }
   if(kind==='meaning'){
     document.body.classList.add('study-feedback-mode');
     $('message').textContent=ok?'✅ 正解！ 次の復習は '+intervals[d.level]+'日後が目安。':'📌 今回は復習に回そう。正解：'+w.m;
@@ -634,6 +646,17 @@ function drawRecords(){
     const action=h.action==='added';
     return '<div class="history-item"><strong class="'+(action?'good':'bad')+'">'+(action?'★ お気に入りに登録':'☆ お気に入りを解除')+'</strong>　'+escapeHtml(h.word)+(word?' <span class="muted">No. '+word.n+'</span>':'')+' <span class="muted">— '+escapeHtml(h.meaning|| (word?word.m:''))+'</span><br><span class="muted">'+new Date(Number(h.time)||now()).toLocaleString('ja-JP')+'</span></div>';
   }).join(''):'<div class="empty">お気に入りの登録・解除履歴はまだないよ。</div>';
+  const favoriteNames=new Set((S.favorites||[]));
+  const favoriteReviewHistory=(Array.isArray(S.favoriteReviewHistory)?S.favoriteReviewHistory:[]).filter(h=>favoriteNames.has(h.word));
+  const favoriteCorrect=favoriteReviewHistory.filter(h=>h.ok).length;
+  $('favoriteReviewAttempts').textContent=favoriteReviewHistory.length+'回';
+  $('favoriteReviewCorrect').textContent=favoriteCorrect+'回';
+  $('favoriteReviewWrong').textContent=(favoriteReviewHistory.length-favoriteCorrect)+'回';
+  $('favoriteReviewHistoryList').innerHTML=favoriteReviewHistory.length?favoriteReviewHistory.slice(0,60).map(h=>{
+    const word=WORDS.find(w=>w.w===h.word);
+    const mode=h.kind==='spell'?'音からつづり':h.kind==='card'?'赤シート': '意味当て';
+    return '<div class="history-item"><strong class="'+(h.ok?'good':'bad')+'">'+(h.ok?'○ 正解':'× 要復習')+'</strong>　'+escapeHtml(h.word)+(word?' <span class="muted">No. '+word.n+'</span>':'')+' <span class="tag">'+mode+'</span> <span class="muted">— '+escapeHtml(h.meaning|| (word?word.m:''))+'</span><br><span class="muted">'+new Date(Number(h.time)||now()).toLocaleString('ja-JP')+'</span></div>';
+  }).join(''):'<div class="empty">お気に入りに登録中の単語を解くと、ここに復習記録が残るよ。</div>';
 }
 $('exportData').onclick=()=>{
   const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const a=document.createElement('a');const url=URL.createObjectURL(blob);
@@ -643,7 +666,7 @@ $('importDataBtn').onclick=()=>$('importDataFile').click();
 $('importDataFile').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{const data=JSON.parse(await f.text());if(!data.words||typeof data.words!=='object')throw new Error('invalid');
-    S=Object.assign(blankState(),data);S.favorites=Array.isArray(S.favorites)?S.favorites.filter(x=>typeof x==='string'):[];S.favoriteHistory=Array.isArray(S.favoriteHistory)?data.favoriteHistory.filter(h=>h&&typeof h.word==='string'&&(h.action==='added'||h.action==='removed')):[];save();updateHeader();drawRecords();drawVocab();updateFavoriteButtons();alert('学習データを読み込みました。');
+    S=Object.assign(blankState(),data);S.favorites=Array.isArray(S.favorites)?S.favorites.filter(x=>typeof x==='string'):[];S.favoriteHistory=Array.isArray(S.favoriteHistory)?data.favoriteHistory.filter(h=>h&&typeof h.word==='string'&&(h.action==='added'||h.action==='removed')):[];S.favoriteReviewHistory=Array.isArray(data.favoriteReviewHistory)?data.favoriteReviewHistory.filter(h=>h&&typeof h.word==='string'&&typeof h.ok==='boolean'):[];save();updateHeader();drawRecords();drawVocab();updateFavoriteButtons();alert('学習データを読み込みました。');
   }catch(err){alert('読み込みに失敗しました。TARGET 1400のバックアップファイルを選んでください。');}
   e.target.value='';
 };
