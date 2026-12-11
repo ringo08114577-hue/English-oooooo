@@ -257,8 +257,8 @@ body.fullscreen-lock{overflow:hidden}
   <div class="toolbar"><div><h2 class="section-title">⭐ お気に入り・🔎 単語検索</h2><div class="hint">英単語・日本語の意味・番号・カタカナ発音から検索できるよ。</div></div><button id="vocabFullscreenToggle" class="small-btn subtle" type="button" aria-pressed="false">⛶ 全画面表示</button></div>
   <div class="filters">
     <div class="field"><label for="vocabSearch">単語を検索</label><input id="vocabSearch" type="search" placeholder="例：acquire / 手に入れる / 328"></div>
-    <div class="field"><label for="vocabFilter">表示する単語</label><select id="vocabFilter"><option value="all">すべての単語</option><option value="favorites">お気に入りだけ</option></select></div>
-    <div class="field"><label for="vocabSort">並び順</label><select id="vocabSort"><option value="number">番号順</option><option value="word">アルファベット順</option><option value="favorites">お気に入りを先に</option><option value="random">ランダム</option></select></div>
+    <div class="field"><label for="vocabFilter">表示する単語</label><select id="vocabFilter"><option value="all">すべての単語</option><option value="favorites">お気に入りだけ</option><option value="superFavorites">めっちゃお気に入りだけ</option></select></div>
+    <div class="field"><label for="vocabSort">並び順</label><select id="vocabSort"><option value="number">番号順</option><option value="word">アルファベット順</option><option value="favorites">お気に入りを先に</option><option value="superFavorites">めっちゃお気に入りを先に</option><option value="random">ランダム</option></select></div>
   </div>
   <div id="vocabFavoriteSheetControls" class="toolbar" style="margin:8px 0;display:none">
     <span class="hint">お気に入りの意味をまとめて切り替え</span>
@@ -268,7 +268,7 @@ body.fullscreen-lock{overflow:hidden}
     <button id="vocabNoToggle" class="small-btn subtle" type="button" aria-pressed="false">No.を隠す</button>
   </div>
   <p class="hint" id="vocabCount" aria-live="polite" style="margin:10px 0">1400語</p>
-  <div class="table-scroll"><table class="vocab"><thead><tr><th>No.</th><th>英単語</th><th>意味（単語ごとに隠せる）</th><th>お気に入り</th><th>練習</th></tr></thead><tbody id="vocabRows"></tbody></table></div>
+  <div class="table-scroll"><table class="vocab"><thead><tr><th>No.</th><th>英単語</th><th>意味（単語ごとに隠せる）</th><th>お気に入り</th><th>めっちゃお気に入り</th><th>練習</th></tr></thead><tbody id="vocabRows"></tbody></table></div>
   <p class="notice">☆を押すとお気に入りに登録、★を押すと解除できるよ。「練習」から意味当ての問題に進めるよ。お気に入りはこの端末に保存され、学習データの書き出しにも含まれるよ。</p>
 </section>
 <p class="hint" style="text-align:center;margin-top:20px">カタカナ表記は発音の目安です。英語特有の音は完全には表せないため、実際の音声も必ず確認してください。音声はこのブラウザの読み上げ機能を使います。<br>より正確な音声は <a href="https://www.obunsha.co.jp/support/tokuten/3" target="_blank" rel="noopener" style="color:#8fc4ff">旺文社のTARGET 1400公式音声</a> も利用できます。</p>
@@ -283,11 +283,11 @@ const OLD_KEY='target1400_powerup_save_v1';
 const $=id=>document.getElementById(id);
 const now=()=>Date.now();
 const intervals=[0,1,3,7,14,30];
-function blankState(){return {words:{},attempts:0,correct:0,streak:0,points:0,history:[],favorites:[],favoriteHistory:[],favoriteReviewHistory:[],rangeStart:1,rangeEnd:1400};}
+function blankState(){return {words:{},attempts:0,correct:0,streak:0,points:0,history:[],favorites:[],superFavorites:[],favoriteHistory:[],favoriteReviewHistory:[],rangeStart:1,rangeEnd:1400};}
 function loadState(){
   try{
     const current=localStorage.getItem(SAVE_KEY);
-    if(current){const v=JSON.parse(current);const state=Object.assign(blankState(),v);state.favorites=Array.isArray(state.favorites)?state.favorites.filter(x=>typeof x==='string'):[];state.favoriteHistory=Array.isArray(state.favoriteHistory)?state.favoriteHistory.filter(h=>h&&typeof h.word==='string'&&(h.action==='added'||h.action==='removed')):[];state.favoriteReviewHistory=Array.isArray(state.favoriteReviewHistory)?state.favoriteReviewHistory.filter(h=>h&&typeof h.word==='string'&&typeof h.ok==='boolean'):[];return state;}
+    if(current){const v=JSON.parse(current);const state=Object.assign(blankState(),v);state.favorites=Array.isArray(state.favorites)?state.favorites.filter(x=>typeof x==='string'):[];state.superFavorites=Array.isArray(state.superFavorites)?state.superFavorites.filter(x=>typeof x==='string'&&state.favorites.includes(x)):[];state.favoriteHistory=Array.isArray(state.favoriteHistory)?state.favoriteHistory.filter(h=>h&&typeof h.word==='string'&&(h.action==='added'||h.action==='removed')):[];state.favoriteReviewHistory=Array.isArray(state.favoriteReviewHistory)?state.favoriteReviewHistory.filter(h=>h&&typeof h.word==='string'&&typeof h.ok==='boolean'):[];return state;}
     const old=JSON.parse(localStorage.getItem(OLD_KEY)||'{}');
     const s=blankState();
     s.attempts=Number(old.attempts)||0;s.correct=Number(old.correct)||0;s.streak=Number(old.streak)||0;s.points=Number(old.points)||0;
@@ -670,7 +670,7 @@ $('importDataBtn').onclick=()=>$('importDataFile').click();
 $('importDataFile').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{const data=JSON.parse(await f.text());if(!data.words||typeof data.words!=='object')throw new Error('invalid');
-    S=Object.assign(blankState(),data);S.favorites=Array.isArray(S.favorites)?S.favorites.filter(x=>typeof x==='string'):[];S.favoriteHistory=Array.isArray(S.favoriteHistory)?data.favoriteHistory.filter(h=>h&&typeof h.word==='string'&&(h.action==='added'||h.action==='removed')):[];S.favoriteReviewHistory=Array.isArray(data.favoriteReviewHistory)?data.favoriteReviewHistory.filter(h=>h&&typeof h.word==='string'&&typeof h.ok==='boolean'):[];save();updateHeader();drawRecords();drawVocab();updateFavoriteButtons();alert('学習データを読み込みました。');
+    S=Object.assign(blankState(),data);S.favorites=Array.isArray(S.favorites)?S.favorites.filter(x=>typeof x==='string'):[];S.superFavorites=Array.isArray(data.superFavorites)?data.superFavorites.filter(x=>typeof x==='string'&&S.favorites.includes(x)):[];S.favoriteHistory=Array.isArray(S.favoriteHistory)?data.favoriteHistory.filter(h=>h&&typeof h.word==='string'&&(h.action==='added'||h.action==='removed')):[];S.favoriteReviewHistory=Array.isArray(data.favoriteReviewHistory)?data.favoriteReviewHistory.filter(h=>h&&typeof h.word==='string'&&typeof h.ok==='boolean'):[];save();updateHeader();drawRecords();drawVocab();updateFavoriteButtons();alert('学習データを読み込みました。');
   }catch(err){alert('読み込みに失敗しました。TARGET 1400のバックアップファイルを選んでください。');}
   e.target.value='';
 };
@@ -773,6 +773,9 @@ const vocabHiddenMeanings=new Set(WORDS.map(w=>w.n));
 function isFavorite(w){
   return !!(w&&Array.isArray(S.favorites)&&S.favorites.includes(w.w));
 }
+function isSuperFavorite(w){
+  return !!(w&&Array.isArray(S.superFavorites)&&S.superFavorites.includes(w.w));
+}
 function favoriteButtonText(w){
   return isFavorite(w)?'★ お気に入り済み':'☆ お気に入り登録';
 }
@@ -792,8 +795,10 @@ function toggleFavorite(w){
   if(!Array.isArray(S.favorites))S.favorites=[];
   const index=S.favorites.indexOf(w.w);
   const action=index>=0?'removed':'added';
-  if(index>=0)S.favorites.splice(index,1);
-  else S.favorites.push(w.w);
+  if(index>=0){
+    S.favorites.splice(index,1);
+    if(Array.isArray(S.superFavorites))S.superFavorites=S.superFavorites.filter(x=>x!==w.w);
+  }else S.favorites.push(w.w);
   if(!Array.isArray(S.favoriteHistory))S.favoriteHistory=[];
   S.favoriteHistory.unshift({word:w.w,meaning:w.m,action,time:now()});
   S.favoriteHistory=S.favoriteHistory.slice(0,200);
@@ -805,8 +810,10 @@ const vocabRandomKeys=new Map(WORDS.map(w=>[w.n,Math.random()]));
 function drawVocab(){
   const query=norm($('vocabSearch').value);
   const favoritesOnly=$('vocabFilter').value==='favorites';
+  const superFavoritesOnly=$('vocabFilter').value==='superFavorites';
   let rows=WORDS.filter(w=>{
     if(favoritesOnly&&!isFavorite(w))return false;
+    if(superFavoritesOnly&&!isSuperFavorite(w))return false;
     if(!query)return true;
     const target=[String(w.n),w.w,w.m,KANA[w.n-1]||''].map(norm).join(' ');
     return target.includes(query);
@@ -814,20 +821,21 @@ function drawVocab(){
   const sort=$('vocabSort').value;
   if(sort==='word')rows.sort((a,b)=>a.w.localeCompare(b.w));
   else if(sort==='favorites')rows.sort((a,b)=>(Number(isFavorite(b))-Number(isFavorite(a)))||a.n-b.n);
+  else if(sort==='superFavorites')rows.sort((a,b)=>(Number(isSuperFavorite(b))-Number(isSuperFavorite(a)))||(Number(isFavorite(b))-Number(isFavorite(a)))||a.n-b.n);
   else if(sort==='random')rows.sort((a,b)=>(vocabRandomKeys.get(a.n)||0)-(vocabRandomKeys.get(b.n)||0));
   else rows.sort((a,b)=>a.n-b.n);
-  $('vocabCount').textContent='検索結果：'+rows.length+'語 ／ お気に入り：'+(S.favorites||[]).length+'語';
+  $('vocabCount').textContent='検索結果：'+rows.length+'語 ／ お気に入り：'+(S.favorites||[]).length+'語 ／ 💖 めっちゃ：'+(S.superFavorites||[]).length+'語';
   const favoriteWords=WORDS.filter(isFavorite);
   const allFavoriteMeaningsHidden=favoriteWords.length>0&&favoriteWords.every(w=>vocabHiddenMeanings.has(w.n));
   const favoriteSheetControls=$('vocabFavoriteSheetControls');
-  favoriteSheetControls.style.display=favoritesOnly&&favoriteWords.length?'flex':'none';
+  favoriteSheetControls.style.display=(favoritesOnly||superFavoritesOnly)&&favoriteWords.length?'flex':'none';
   const favoriteSheetButton=$('vocabFavoriteSheetToggle');
   favoriteSheetButton.textContent=allFavoriteMeaningsHidden?'赤シートを外す（全体）':'赤シートをかける（全体）';
   favoriteSheetButton.setAttribute('aria-pressed',allFavoriteMeaningsHidden?'true':'false');
   $('vocabRows').innerHTML=rows.length?rows.map(w=>{
-    const fav=isFavorite(w),hidden=vocabHiddenMeanings.has(w.n);
-    return '<tr><td class="number">'+w.n+'</td><td><div class="vocab-word-line"><strong>'+escapeHtml(w.w)+'</strong><button class="small-btn subtle vocab-audio-button" type="button" data-vocab-audio="'+w.n+'" aria-label="'+escapeHtml(w.w)+'の発音を再生">🔊</button></div></td><td class="vocab-meaning-cell"><span class="vocab-meaning'+(hidden?' redsheet':'')+'">'+escapeHtml(w.m)+'</span><button class="small-btn subtle meaning-sheet-button" type="button" data-vocab-meaning="'+w.n+'" aria-pressed="'+(hidden?'true':'false')+'">'+(hidden?'赤シートを外す':'赤シートで隠す')+'</button></td><td><button class="small-btn '+(fav?'green':'subtle')+'" data-vocab-favorite="'+w.n+'" aria-label="'+(fav?'お気に入りを解除':'お気に入りに登録')+'">'+(fav?'★':'☆')+'</button></td><td><button class="small-btn primary" data-vocab-study="'+w.n+'">練習</button></td></tr>';
-  }).join(''):'<tr><td colspan="5"><div class="empty">一致する単語がありません。検索語を変えてみてね。</div></td></tr>';
+    const fav=isFavorite(w),superFav=isSuperFavorite(w),hidden=vocabHiddenMeanings.has(w.n);
+    return '<tr><td class="number">'+w.n+'</td><td><div class="vocab-word-line"><strong>'+escapeHtml(w.w)+'</strong><button class="small-btn subtle vocab-audio-button" type="button" data-vocab-audio="'+w.n+'" aria-label="'+escapeHtml(w.w)+'の発音を再生">🔊</button></div></td><td class="vocab-meaning-cell"><span class="vocab-meaning'+(hidden?' redsheet':'')+'">'+escapeHtml(w.m)+'</span><button class="small-btn subtle meaning-sheet-button" type="button" data-vocab-meaning="'+w.n+'" aria-pressed="'+(hidden?'true':'false')+'">'+(hidden?'赤シートを外す':'赤シートで隠す')+'</button></td><td><button class="small-btn '+(fav?'green':'subtle')+'" data-vocab-favorite="'+w.n+'" aria-label="'+(fav?'お気に入りを解除':'お気に入りに登録')+'">'+(fav?'★':'☆')+'</button></td><td><button class="small-btn '+(superFav?'green':'subtle')+'" data-vocab-superfavorite="'+w.n+'" aria-pressed="'+(superFav?'true':'false')+'" aria-label="'+(superFav?'めっちゃお気に入りを解除':'めっちゃお気に入りに登録')+'">'+(superFav?'💖 登録済み':'💖 登録')+'</button></td><td><button class="small-btn primary" data-vocab-study="'+w.n+'">練習</button></td></tr>';
+  }).join(''):'<tr><td colspan="6"><div class="empty">一致する単語がありません。検索語を変えてみてね。</div></td></tr>';
   document.querySelectorAll('[data-vocab-audio]').forEach(b=>b.onclick=()=>{
     const w=WORDS.find(x=>x.n===Number(b.dataset.vocabAudio));
     if(w)speak(w.w,.9);
@@ -849,6 +857,24 @@ function drawVocab(){
   document.querySelectorAll('[data-vocab-favorite]').forEach(b=>b.onclick=()=>{
     const w=WORDS.find(x=>x.n===Number(b.dataset.vocabFavorite));
     toggleFavorite(w);
+  });
+  document.querySelectorAll('[data-vocab-superfavorite]').forEach(b=>b.onclick=()=>{
+    const w=WORDS.find(x=>x.n===Number(b.dataset.vocabSuperfavorite));
+    if(!w)return;
+    if(!Array.isArray(S.superFavorites))S.superFavorites=[];
+    if(isSuperFavorite(w))S.superFavorites=S.superFavorites.filter(x=>x!==w.w);
+    else{
+      if(!isFavorite(w)){
+        S.favorites.push(w.w);
+        if(!Array.isArray(S.favoriteHistory))S.favoriteHistory=[];
+        S.favoriteHistory.unshift({word:w.w,meaning:w.m,action:'added',time:now()});
+        S.favoriteHistory=S.favoriteHistory.slice(0,200);
+      }
+      S.superFavorites.push(w.w);
+    }
+    save();
+    updateFavoriteButtons();
+    drawVocab();
   });
   document.querySelectorAll('[data-vocab-study]').forEach(b=>b.onclick=()=>{
     const w=WORDS.find(x=>x.n===Number(b.dataset.vocabStudy));
