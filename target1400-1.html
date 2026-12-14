@@ -125,6 +125,13 @@ body.fullscreen-lock{overflow:hidden}
   body.study-feedback-mode #studyPanel #nextQuestion{padding:9px 10px;font-size:14px}
 }
 
+.readalong-player{margin-top:14px;padding:22px 15px;border:1px solid #3c5876;border-radius:16px;background:linear-gradient(145deg,#142b43,#142033);text-align:center}
+.readalong-position{color:var(--muted);font-size:13px}
+.readalong-word{font-size:clamp(38px,8vw,58px);font-weight:850;line-height:1.2;margin:22px 0 10px;overflow-wrap:anywhere}
+.readalong-meaning{font-size:clamp(20px,4vw,27px);font-weight:750;color:#fff0b8;min-height:1.5em}
+.readalong-controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:22px 0 8px}
+.readalong-controls button{min-width:105px}
+@media(max-width:720px){.readalong-player{padding:16px 10px}.readalong-word{margin:16px 0 9px}.readalong-controls{gap:6px;margin:16px 0 8px}.readalong-controls button{flex:1 1 calc(50% - 8px);min-width:0;padding:9px 7px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -142,6 +149,7 @@ body.fullscreen-lock{overflow:hidden}
 <nav class="tabs" aria-label="学習メニュー">
   <button class="tab active" data-tab="study">✍️ 意味を当てる</button>
   <button class="tab" data-tab="listen">🔊 音からつづり</button>
+  <button class="tab" data-tab="readalong">🗣️ 英単語→意味を聞く</button>
   <button class="tab" data-tab="cards">🟥 赤シート単語帳</button>
   <button class="tab" data-tab="review">🎯 苦手・復習</button>
   <button class="tab" data-tab="records">📊 学習記録</button>
@@ -197,6 +205,30 @@ body.fullscreen-lock{overflow:hidden}
     <div id="spellingRate" class="rating hidden"><button id="spellGood" class="green">書けた！</button><button id="spellBad" class="danger">書けなかった</button></div>
     <div id="listenMessage" class="message"></div><div class="next-row"><button id="nextListen" class="primary hidden">次の音声 →</button></div>
   </div>
+</section>
+
+<section id="readalongPanel" class="panel hidden">
+  <div class="toolbar">
+    <div><h2 class="section-title">🗣️ 英単語 → 日本語の意味を順番に聞く</h2><div class="hint">英単語を読んだあとに日本語の意味を読み、次の単語へ自動で進むよ。</div></div>
+  </div>
+  <div class="filters">
+    <div class="field"><label for="readalongPool">聞く単語</label><select id="readalongPool"><option value="all">全単語</option><option value="favorites">お気に入り</option><option value="superFavorites">💖 めっちゃお気に入り</option></select></div>
+    <div class="field"><label for="readalongSort">順番</label><select id="readalongSort"><option value="number">番号順</option><option value="random">ランダム</option></select></div>
+  </div>
+  <div class="readalong-player">
+    <div id="readalongPosition" class="readalong-position">まだ再生していません</div>
+    <div id="readalongWord" class="readalong-word">bear</div>
+    <div id="readalongMeaning" class="readalong-meaning">を我慢する、を（心に）抱く</div>
+    <div class="readalong-controls">
+      <button id="readalongStart" class="primary">▶ 最初から再生</button>
+      <button id="readalongPause" class="subtle" disabled>⏸ 一時停止</button>
+      <button id="readalongNext" class="subtle" disabled>次の単語 →</button>
+      <button id="readalongRepeat" class="subtle" disabled>↻ もう一度</button>
+      <button id="readalongStop" class="danger" disabled>■ 停止</button>
+    </div>
+    <p id="readalongStatus" class="hint" aria-live="polite">再生を押すと、英単語 → 日本語の意味の順に読み上げるよ。</p>
+  </div>
+  <p class="notice">音声はブラウザの読み上げ機能を使うよ。日本語の読み上げ音声が端末にない場合は、端末の音声読み上げ設定を確認してね。</p>
 </section>
 
 <section id="cardsPanel" class="panel hidden">
@@ -349,9 +381,114 @@ function speak(w,rate){
   const voices=window.speechSynthesis.getVoices();const v=voices.find(x=>/^en(-|_)/i.test(x.lang)&&/US|GB|AU/i.test(x.lang))||voices.find(x=>/^en/i.test(x.lang));
   if(v)u.voice=v;window.speechSynthesis.speak(u);
 }
+let readalongQueue=[],readalongIndex=0,readalongActive=false,readalongPaused=false,readalongToken=0;
+function setReadalongControls(){
+  $('readalongPause').disabled=!readalongActive;
+  $('readalongNext').disabled=!readalongQueue.length;
+  $('readalongRepeat').disabled=!readalongQueue.length;
+  $('readalongStop').disabled=!readalongActive&&!window.speechSynthesis.speaking;
+  $('readalongPause').textContent=readalongPaused?'▶ 再開':'⏸ 一時停止';
+}
+function readalongVoice(language){
+  const voices=window.speechSynthesis.getVoices();
+  const prefix=language==='ja-JP'?'ja':'en';
+  return voices.find(v=>String(v.lang||'').toLowerCase().startsWith(prefix))||null;
+}
+function playReadalongWord(token){
+  if(token!==readalongToken||!readalongActive)return;
+  if(readalongIndex>=readalongQueue.length){
+    readalongActive=false;readalongPaused=false;
+    $('readalongPosition').textContent=readalongQueue.length+'語 完了';
+    $('readalongStatus').textContent='最後まで再生したよ。もう一度聞くときは「最初から再生」を押してね。';
+    setReadalongControls();return;
+  }
+  const w=readalongQueue[readalongIndex];
+  $('readalongPosition').textContent=(readalongIndex+1)+' / '+readalongQueue.length+'語 ・ No. '+w.n;
+  $('readalongWord').textContent=w.w;
+  $('readalongMeaning').textContent=w.m;
+  $('readalongStatus').textContent='英単語を読み上げ中…';
+  setReadalongControls();
+  const english=new SpeechSynthesisUtterance(w.w);
+  english.lang='en-US';english.rate=0.88;english.pitch=1;
+  const englishVoice=readalongVoice('en-US');if(englishVoice)english.voice=englishVoice;
+  english.onend=()=>{
+    if(token!==readalongToken||!readalongActive)return;
+    $('readalongStatus').textContent='日本語の意味を読み上げ中…';
+    const japanese=new SpeechSynthesisUtterance(w.m);
+    japanese.lang='ja-JP';japanese.rate=0.96;japanese.pitch=1;
+    const japaneseVoice=readalongVoice('ja-JP');if(japaneseVoice)japanese.voice=japaneseVoice;
+    japanese.onend=()=>{
+      if(token!==readalongToken||!readalongActive)return;
+      readalongIndex++;
+      playReadalongWord(token);
+    };
+    japanese.onerror=()=>{
+      if(token===readalongToken&&readalongActive)$('readalongStatus').textContent='日本語音声を再生できないようです。端末の読み上げ音声を確認してね。';
+    };
+    window.speechSynthesis.speak(japanese);
+  };
+  english.onerror=()=>{
+    if(token===readalongToken&&readalongActive)$('readalongStatus').textContent='英語音声を再生できないようです。';
+  };
+  window.speechSynthesis.speak(english);
+}
+function startReadalong(){
+  if(!('speechSynthesis' in window)){alert('このブラウザでは音声読み上げを利用できません。');return;}
+  stopReadalong(false);
+  const pool=$('readalongPool').value;
+  readalongQueue=WORDS.filter(w=>pool==='favorites'?isFavorite(w):pool==='superFavorites'?isSuperFavorite(w):true);
+  if($('readalongSort').value==='random'){
+    for(let i=readalongQueue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[readalongQueue[i],readalongQueue[j]]=[readalongQueue[j],readalongQueue[i]];}
+  }else readalongQueue.sort((a,b)=>a.n-b.n);
+  readalongIndex=0;
+  if(!readalongQueue.length){
+    $('readalongPosition').textContent='対象の単語がありません';
+    $('readalongStatus').textContent='選択したお気に入りに単語が登録されていないよ。';
+    setReadalongControls();return;
+  }
+  readalongActive=true;readalongPaused=false;readalongToken++;
+  playReadalongWord(readalongToken);
+}
+function stopReadalong(updateStatus=true){
+  readalongToken++;
+  readalongActive=false;readalongPaused=false;
+  if('speechSynthesis' in window)window.speechSynthesis.cancel();
+  if(updateStatus)$('readalongStatus').textContent='停止しました。';
+  setReadalongControls();
+}
+function toggleReadalongPause(){
+  if(!readalongActive)return;
+  if(readalongPaused){
+    readalongPaused=false;window.speechSynthesis.resume();
+    $('readalongStatus').textContent='再生を再開したよ。';
+  }else{
+    readalongPaused=true;window.speechSynthesis.pause();
+    $('readalongStatus').textContent='一時停止中';
+  }
+  setReadalongControls();
+}
+function nextReadalong(){
+  if(!readalongQueue.length)return;
+  readalongToken++;window.speechSynthesis.cancel();
+  readalongIndex++;readalongActive=true;readalongPaused=false;
+  playReadalongWord(readalongToken);
+}
+function repeatReadalong(){
+  if(!readalongQueue.length){startReadalong();return;}
+  readalongToken++;window.speechSynthesis.cancel();
+  readalongActive=true;readalongPaused=false;
+  playReadalongWord(readalongToken);
+}
+$('readalongStart').onclick=startReadalong;
+$('readalongPause').onclick=toggleReadalongPause;
+$('readalongNext').onclick=nextReadalong;
+$('readalongRepeat').onclick=repeatReadalong;
+$('readalongStop').onclick=()=>stopReadalong(true);
+
 function showTab(tab){
+  if(tab!=='readalong'&&typeof stopReadalong==='function')stopReadalong(false);
   activeTab=tab;
-  ['study','listen','cards','review','records','vocab'].forEach(t=>{
+  ['study','listen','readalong','cards','review','records','vocab'].forEach(t=>{
     $(t+'Panel').classList.toggle('hidden',t!==tab);
     const b=document.querySelector('[data-tab="'+t+'"]');if(b)b.classList.toggle('active',t===tab);
   });
