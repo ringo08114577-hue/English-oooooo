@@ -386,7 +386,7 @@ function setReadalongControls(){
   $('readalongPause').disabled=!readalongActive;
   $('readalongNext').disabled=!readalongQueue.length;
   $('readalongRepeat').disabled=!readalongQueue.length;
-  $('readalongStop').disabled=!readalongActive&&!window.speechSynthesis.speaking;
+  const synthesizer=window.speechSynthesis;$('readalongStop').disabled=!readalongActive&&!(synthesizer&&synthesizer.speaking);
   $('readalongPause').textContent=readalongPaused?'▶ 再開':'⏸ 一時停止';
 }
 function readalongVoice(language){
