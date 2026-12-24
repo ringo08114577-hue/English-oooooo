@@ -132,6 +132,11 @@ body.fullscreen-lock{overflow:hidden}
 .readalong-controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:22px 0 8px}
 .readalong-controls button{min-width:105px}
 @media(max-width:720px){.readalong-player{padding:16px 10px}.readalong-word{margin:16px 0 9px}.readalong-controls{gap:6px;margin:16px 0 8px}.readalong-controls button{flex:1 1 calc(50% - 8px);min-width:0;padding:9px 7px;font-size:13px}}
+#cardsPanel .card-previous{margin:18px auto 0;padding:13px 14px;max-width:850px;text-align:left;background:#101d2d;border:1px solid #42566e;border-radius:12px}
+#cardsPanel .card-previous-heading{font-size:12px;color:var(--muted);font-weight:750;margin-bottom:6px}
+#cardsPanel .card-previous-word{font-size:clamp(22px,5vw,30px);font-weight:850;color:#a9d5ff;overflow-wrap:anywhere}
+#cardsPanel .card-previous-meaning{font-size:clamp(16px,3.5vw,20px);color:#fff0b8;margin-top:3px;overflow-wrap:anywhere}
+@media(max-width:720px){#cardsPanel .card-previous{margin:12px auto 0;padding:11px 12px}#cardsPanel .card-previous-heading{font-size:11px}#cardsPanel .card-previous-word{font-size:22px}#cardsPanel .card-previous-meaning{font-size:16px}}
 #cardsPanel .card-word-tap{font-size:clamp(42px,12vw,92px);line-height:1.12;margin:clamp(20px,6vh,56px) 0 8px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
 #cardsPanel .card-word-tap:focus-visible{outline:3px solid var(--blue);outline-offset:7px;border-radius:9px}
 #cardsPanel .card-tap-hint{font-size:14px;color:var(--muted);margin:0 auto 8px}
@@ -261,6 +266,11 @@ body.fullscreen-lock{overflow:hidden}
     <div id="cardMeaning" class="card-translation hidden" aria-live="polite"></div>
     <button id="toggleCardMeaning" class="primary card-meaning-toggle" type="button" aria-controls="cardMeaning" aria-expanded="false">日本語訳を表示</button>
     <div class="next-row"><button id="cardNext" class="primary">次の単語 <kbd>Space</kbd> →</button></div>
+    <div id="cardPrevious" class="card-previous hidden" aria-live="polite">
+      <div class="card-previous-heading">⏮ 前回の単語（見直し用）</div>
+      <div id="cardPreviousWord" class="card-previous-word"></div>
+      <div id="cardPreviousMeaning" class="card-previous-meaning"></div>
+    </div>
   </div>
   <p class="notice">英単語をタップすると日本語訳が大きく表示されるよ。もう一度タップすると隠せるよ。</p>
 </section>
@@ -348,7 +358,7 @@ function loadState(){
   }catch(e){return blankState();}
 }
 let S=loadState();
-let current=null, listenCurrent=null, cardPool=[], cardPos=0, cardFont=1, phase='asking', listenPhase='asking', sessionCount=0, activeTab='study', studyQuestionInitialized=false;
+let current=null, listenCurrent=null, cardPool=[], cardPos=0, cardFont=1, phase='asking', listenPhase='asking', sessionCount=0, activeTab='study', studyQuestionInitialized=false, previousCard=null;
 let studySeenThisRun=new Set(),listenSeenThisRun=new Set(),reviewQueue=[],reviewQueueIndex=0,reviewMode=false;
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){$('saveTag')&&($('saveTag').textContent='保存容量を確認');}}
 function wordRecord(w){
@@ -687,7 +697,19 @@ function loadCardDeck(){
   if(kind==='weak')cardPool=sortReviewWords(cardPool.filter(w=>weakScore(w)>0),'weak');
   else if(kind==='random'||kind==='favorites')cardPool.sort(()=>Math.random()-.5);
   else if(kind==='number')cardPool.sort((x,y)=>x.n-y.n);
-  cardPos=0;renderCard();
+  cardPos=0;previousCard=null;renderPreviousCard();renderCard();
+}
+function renderPreviousCard(){
+  const panel=$('cardPrevious');
+  if(!previousCard){
+    panel.classList.add('hidden');
+    $('cardPreviousWord').textContent='';
+    $('cardPreviousMeaning').textContent='';
+    return;
+  }
+  $('cardPreviousWord').textContent=previousCard.w;
+  $('cardPreviousMeaning').textContent=previousCard.m;
+  panel.classList.remove('hidden');
 }
 function renderCard(){
   const kind=$('cardPool').value;
@@ -712,7 +734,12 @@ function renderCard(){
   $('toggleCardMeaning').textContent='日本語訳を表示';$('toggleCardMeaning').setAttribute('aria-expanded','false');
   $('cardAudio').onclick=()=>speak(w.w,.9);
 }
-function nextCard(){cardPos++;renderCard();updateHeader();const nextWord=cardPool[cardPos];if(nextWord)speak(nextWord.w,.9);}
+function nextCard(){
+  const previous=cardPool[cardPos];
+  if(previous){previousCard=previous;renderPreviousCard();}
+  cardPos++;renderCard();updateHeader();
+  const nextWord=cardPool[cardPos];if(nextWord)speak(nextWord.w,.9);
+}
 $('loadCards').onclick=loadCardDeck;$('cardNext').onclick=nextCard;
 function toggleCardMeaning(){
   const hidden=$('cardMeaning').classList.contains('hidden');
