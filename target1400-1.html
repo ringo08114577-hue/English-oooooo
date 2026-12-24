@@ -150,6 +150,12 @@ body.fullscreen-lock{overflow:hidden}
   #cardsPanel .card-translation{height:clamp(105px,17vh,145px);font-size:clamp(27px,7vw,36px);padding:12px 10px;margin:14px auto}
   #cardsPanel .card-meaning-toggle{width:100%;padding:13px 10px;font-size:16px}
 }
+ .input-mode-player{margin-top:14px;padding:22px 15px;border:1px solid #3c5876;border-radius:16px;background:linear-gradient(145deg,#142b43,#142033);text-align:center}
+.input-mode-word{font-size:clamp(42px,10vw,76px);font-weight:900;line-height:1.15;margin:clamp(24px,7vh,58px) 0 12px;overflow-wrap:anywhere;color:#f5f7fb}
+.input-mode-hint{color:var(--muted);font-size:13px;min-height:22px}
+.input-mode-meaning{display:flex;align-items:center;justify-content:center;min-height:92px;margin:12px auto 0;padding:14px 12px;max-width:850px;border:1px solid #76613a;border-radius:13px;background:#493e26;color:#fff0b8;font-size:clamp(22px,5vw,36px);font-weight:850;line-height:1.35;overflow-wrap:anywhere}
+.input-mode-meaning.hidden{display:flex!important;visibility:hidden}
+@media(max-width:720px){.input-mode-player{padding:16px 10px}.input-mode-word{font-size:clamp(42px,13vw,68px);margin:30px 0 12px}.input-mode-meaning{min-height:86px;font-size:clamp(22px,6.5vw,32px);padding:12px 9px}.input-mode-hint{font-size:12px}.input-mode-player .readalong-controls button{flex:1 1 calc(50% - 8px);min-width:0;padding:9px 7px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -168,6 +174,7 @@ body.fullscreen-lock{overflow:hidden}
   <button class="tab active" data-tab="study">✍️ 意味を当てる</button>
   <button class="tab" data-tab="listen">🔊 音からつづり</button>
   <button class="tab" data-tab="readalong">🗣️ 英単語→意味を聞く</button>
+  <button class="tab" data-tab="input">🧠 インプット</button>
   <button class="tab" data-tab="cards">🟥 赤シート単語帳</button>
   <button class="tab" data-tab="review">🎯 苦手・復習</button>
   <button class="tab" data-tab="records">📊 学習記録</button>
@@ -247,6 +254,34 @@ body.fullscreen-lock{overflow:hidden}
     <p id="readalongStatus" class="hint" aria-live="polite">再生を押すと、英単語 → 日本語の意味の順に読み上げるよ。</p>
   </div>
   <p class="notice">音声はブラウザの読み上げ機能を使うよ。日本語の読み上げ音声が端末にない場合は、端末の音声読み上げ設定を確認してね。</p>
+</section>
+
+<section id="inputPanel" class="panel hidden">
+  <div class="toolbar">
+    <div><h2 class="section-title">🧠 インプットモード</h2><div class="hint">まず英単語を見る。少し遅れて意味が表示され、次の単語へ自動で進むよ。</div></div>
+  </div>
+  <div class="filters">
+    <div class="field"><label for="inputModePool">対象の単語</label><select id="inputModePool"><option value="all">全単語</option><option value="favorites">お気に入り</option><option value="superFavorites">💖 めっちゃお気に入り</option></select></div>
+    <div class="field"><label for="inputModeSort">順番</label><select id="inputModeSort"><option value="number">番号順</option><option value="random">ランダム</option></select></div>
+    <div class="field"><label for="inputModeRevealDelay">意味が出るまで</label><select id="inputModeRevealDelay"><option value="1">1秒</option><option value="2" selected>2秒</option><option value="3">3秒</option></select></div>
+    <div class="field"><label for="inputModeInterval">次の単語まで</label><select id="inputModeInterval"><option value="4">4秒</option><option value="5">5秒</option><option value="6" selected>6秒</option><option value="8">8秒</option></select></div>
+  </div>
+  <div class="input-mode-player">
+    <div id="inputModePosition" class="readalong-position">まだ開始していません</div>
+    <div id="inputModeWord" class="input-mode-word">bear</div>
+    <div id="inputModeHint" class="input-mode-hint">まずは英単語を見てみよう</div>
+    <div id="inputModeMeaning" class="input-mode-meaning hidden" aria-live="polite">を我慢する、を（心に）抱く</div>
+    <div class="readalong-controls">
+      <button id="inputModeStart" class="primary">▶ スタート</button>
+      <button id="inputModePause" class="subtle" disabled>⏸ 一時停止</button>
+      <button id="inputModePrevious" class="subtle" disabled>← 前の単語</button>
+      <button id="inputModeNext" class="subtle" disabled>次の単語 →</button>
+      <button id="inputModeRepeat" class="subtle" disabled>↻ もう一度</button>
+      <button id="inputModeStop" class="danger" disabled>■ 停止</button>
+    </div>
+    <p id="inputModeStatus" class="hint" aria-live="polite">英語音声が流れたあと、設定した時間で日本語訳が表示されるよ。</p>
+  </div>
+  <p class="notice">このモードでは正解・不正解の記録はしないよ。英単語と意味を何度も結びつけるための、見る・聞く専用モードだよ。</p>
 </section>
 
 <section id="cardsPanel" class="panel hidden">
@@ -554,10 +589,149 @@ $('readalongNext').onclick=nextReadalong;
 $('readalongRepeat').onclick=repeatReadalong;
 $('readalongStop').onclick=()=>stopReadalong(true);
 
+let inputModeQueue=[],inputModeIndex=0,inputModeActive=false,inputModePaused=false;
+let inputModeRevealTimer=null,inputModeNextTimer=null,inputModeRevealDue=0,inputModeNextDue=0;
+let inputModeRevealRemaining=0,inputModeNextRemaining=0,inputModeToken=0;
+function clearInputModeTimers(){
+  if(inputModeRevealTimer){clearTimeout(inputModeRevealTimer);inputModeRevealTimer=null;}
+  if(inputModeNextTimer){clearTimeout(inputModeNextTimer);inputModeNextTimer=null;}
+}
+function setInputModeControls(){
+  $('inputModePause').disabled=!inputModeActive;
+  $('inputModePause').textContent=inputModePaused?'▶ 再開':'⏸ 一時停止';
+  $('inputModePrevious').disabled=!inputModeQueue.length||inputModeIndex<=0;
+  $('inputModeNext').disabled=!inputModeQueue.length;
+  $('inputModeRepeat').disabled=!inputModeQueue.length;
+  $('inputModeStop').disabled=!inputModeActive&&!inputModePaused;
+}
+function showInputModeMeaning(token){
+  if(token!==inputModeToken||!inputModeActive)return;
+  const w=inputModeQueue[inputModeIndex];if(!w)return;
+  $('inputModeMeaning').textContent=w.m;
+  $('inputModeMeaning').classList.remove('hidden');
+  $('inputModeHint').textContent='日本語訳を確認しよう';
+  $('inputModeStatus').textContent='意味を表示中。次の単語へ自動で進むよ。';
+  inputModeRevealRemaining=0;inputModeRevealTimer=null;
+}
+function scheduleInputModeTimers(token,revealMs,nextMs){
+  if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
+  inputModeRevealRemaining=Math.max(0,revealMs);
+  inputModeNextRemaining=Math.max(0,nextMs);
+  if(inputModeRevealRemaining>0){
+    inputModeRevealDue=Date.now()+inputModeRevealRemaining;
+    inputModeRevealTimer=setTimeout(()=>showInputModeMeaning(token),inputModeRevealRemaining);
+  }else showInputModeMeaning(token);
+  inputModeNextDue=Date.now()+inputModeNextRemaining;
+  inputModeNextTimer=setTimeout(()=>{
+    inputModeNextTimer=null;
+    if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
+    if(inputModeIndex>=inputModeQueue.length-1){
+      inputModeActive=false;inputModePaused=false;clearInputModeTimers();
+      $('inputModePosition').textContent=inputModeQueue.length+'語 完了';
+      $('inputModeStatus').textContent='最後まで完了したよ。「スタート」を押すと最初から再生できるよ。';
+      setInputModeControls();return;
+    }
+    inputModeIndex++;
+    showInputModeWord();
+  },inputModeNextRemaining);
+}
+function showInputModeWord(){
+  if(!inputModeQueue.length)return;
+  clearInputModeTimers();
+  cancelSpeechPlayback();
+  inputModeToken++;
+  inputModeActive=true;inputModePaused=false;
+  const token=inputModeToken,w=inputModeQueue[inputModeIndex];
+  $('inputModePosition').textContent=(inputModeIndex+1)+' / '+inputModeQueue.length+'語 ・ No. '+w.n;
+  $('inputModeWord').textContent=w.w;
+  $('inputModeMeaning').textContent='';
+  $('inputModeMeaning').classList.add('hidden');
+  $('inputModeHint').textContent='まずは英単語を見て、意味を思い浮かべよう';
+  $('inputModeStatus').textContent='英語音声を再生中…';
+  const revealMs=Math.max(0,Number($('inputModeRevealDelay').value)||2)*1000;
+  const totalMs=Math.max(1000,Number($('inputModeInterval').value)||6)*1000;
+  scheduleInputModeTimers(token,revealMs,totalMs);
+  setInputModeControls();
+  speakWithRecovery(w.w,'en-US',0.9,()=>{
+    if(token===inputModeToken&&inputModeActive&&!inputModePaused)
+      $('inputModeStatus').textContent=$('inputModeMeaning').classList.contains('hidden')?'発音を聞いて、意味を考えよう':'意味を確認しよう';
+  },()=>{
+    if(token===inputModeToken&&inputModeActive)
+      $('inputModeStatus').textContent='音声を再生できなかったよ。🔊もう一度を押してね。';
+  });
+}
+function startInputMode(){
+  if(!('speechSynthesis' in window)){alert('このブラウザでは音声読み上げを利用できません。');return;}
+  stopInputMode(false);
+  const pool=$('inputModePool').value;
+  inputModeQueue=WORDS.filter(w=>pool==='favorites'?isFavorite(w):pool==='superFavorites'?isSuperFavorite(w):true);
+  if($('inputModeSort').value==='random'){
+    for(let i=inputModeQueue.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [inputModeQueue[i],inputModeQueue[j]]=[inputModeQueue[j],inputModeQueue[i]];
+    }
+  }else inputModeQueue.sort((a,b)=>a.n-b.n);
+  inputModeIndex=0;
+  if(!inputModeQueue.length){
+    $('inputModePosition').textContent='対象の単語がありません';
+    $('inputModeWord').textContent='単語がありません';
+    $('inputModeMeaning').textContent='';$('inputModeMeaning').classList.add('hidden');
+    $('inputModeHint').textContent='';$('inputModeStatus').textContent='選択したお気に入りに単語が登録されていないよ。';
+    setInputModeControls();return;
+  }
+  showInputModeWord();
+}
+function stopInputMode(updateStatus=true){
+  clearInputModeTimers();
+  inputModeToken++;
+  inputModeActive=false;inputModePaused=false;
+  cancelSpeechPlayback();
+  if(updateStatus)$('inputModeStatus').textContent='停止しました。';
+  setInputModeControls();
+}
+function toggleInputModePause(){
+  if(!inputModeActive&&!inputModePaused)return;
+  if(!inputModePaused){
+    const nowTime=Date.now();
+    inputModeRevealRemaining=inputModeRevealTimer?Math.max(0,inputModeRevealDue-nowTime):0;
+    inputModeNextRemaining=inputModeNextTimer?Math.max(0,inputModeNextDue-nowTime):0;
+    clearInputModeTimers();inputModePaused=true;
+    try{window.speechSynthesis.pause();}catch(e){}
+    $('inputModeStatus').textContent='一時停止中';
+  }else{
+    inputModePaused=false;
+    try{window.speechSynthesis.resume();}catch(e){}
+    scheduleInputModeTimers(inputModeToken,inputModeRevealRemaining,inputModeNextRemaining);
+    $('inputModeStatus').textContent='再生を再開したよ。';
+  }
+  setInputModeControls();
+}
+function nextInputModeWord(){
+  if(!inputModeQueue.length)return;
+  if(inputModeIndex>=inputModeQueue.length-1){
+    inputModeActive=false;inputModePaused=false;clearInputModeTimers();cancelSpeechPlayback();
+    $('inputModeStatus').textContent='最後の単語だよ。最初から再生するともう一周できるよ。';
+    setInputModeControls();return;
+  }
+  inputModeIndex++;showInputModeWord();
+}
+function previousInputModeWord(){
+  if(!inputModeQueue.length||inputModeIndex<=0)return;
+  inputModeIndex--;showInputModeWord();
+}
+function repeatInputModeWord(){if(inputModeQueue.length)showInputModeWord();}
+$('inputModeStart').onclick=startInputMode;
+$('inputModePause').onclick=toggleInputModePause;
+$('inputModePrevious').onclick=previousInputModeWord;
+$('inputModeNext').onclick=nextInputModeWord;
+$('inputModeRepeat').onclick=repeatInputModeWord;
+$('inputModeStop').onclick=()=>stopInputMode(true);
+
 function showTab(tab){
   if(tab!=='readalong'&&typeof stopReadalong==='function')stopReadalong(false);
+  if(tab!=='input'&&typeof stopInputMode==='function')stopInputMode(false);
   activeTab=tab;
-  ['study','listen','readalong','cards','review','records','vocab'].forEach(t=>{
+  ['study','listen','readalong','input','cards','review','records','vocab'].forEach(t=>{
     $(t+'Panel').classList.toggle('hidden',t!==tab);
     const b=document.querySelector('[data-tab="'+t+'"]');if(b)b.classList.toggle('active',t===tab);
   });
