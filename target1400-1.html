@@ -685,7 +685,7 @@ function loadCardDeck(){
   if(kind==='unseen')cardPool=cardPool.filter(w=>!wasAttempted(w));
   if(kind==='favorites')cardPool=cardPool.filter(w=>isFavorite(w));
   if(kind==='weak')cardPool=sortReviewWords(cardPool.filter(w=>weakScore(w)>0),'weak');
-  else if(kind==='random')cardPool.sort(()=>Math.random()-.5);
+  else if(kind==='random'||kind==='favorites')cardPool.sort(()=>Math.random()-.5);
   else if(kind==='number')cardPool.sort((x,y)=>x.n-y.n);
   cardPos=0;renderCard();
 }
