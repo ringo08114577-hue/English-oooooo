@@ -132,6 +132,18 @@ body.fullscreen-lock{overflow:hidden}
 .readalong-controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:22px 0 8px}
 .readalong-controls button{min-width:105px}
 @media(max-width:720px){.readalong-player{padding:16px 10px}.readalong-word{margin:16px 0 9px}.readalong-controls{gap:6px;margin:16px 0 8px}.readalong-controls button{flex:1 1 calc(50% - 8px);min-width:0;padding:9px 7px;font-size:13px}}
+#cardsPanel .card-word-tap{font-size:clamp(42px,12vw,92px);line-height:1.12;margin:clamp(20px,6vh,56px) 0 8px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+#cardsPanel .card-word-tap:focus-visible{outline:3px solid var(--blue);outline-offset:7px;border-radius:9px}
+#cardsPanel .card-tap-hint{font-size:14px;color:var(--muted);margin:0 auto 8px}
+#cardsPanel .card-translation{font-size:clamp(28px,6.5vw,46px);line-height:1.35;font-weight:850;color:#fff0b8;background:#493e26;border:1px solid #76613a;border-radius:14px;padding:20px 14px;margin:18px auto;max-width:850px;overflow-wrap:anywhere}
+#cardsPanel .card-meaning-toggle{display:block;margin:12px auto;padding:13px 25px;font-size:17px;min-width:210px}
+#cardsPanel .card-word-tap[aria-expanded="true"]{color:#a9d5ff}
+@media(max-width:720px){
+  #cardsPanel .card-word-tap{font-size:clamp(44px,14vw,72px);margin:28px 0 8px}
+  #cardsPanel .card-tap-hint{font-size:12px}
+  #cardsPanel .card-translation{font-size:clamp(27px,7vw,36px);padding:18px 10px;margin:14px auto}
+  #cardsPanel .card-meaning-toggle{width:100%;padding:13px 10px;font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -241,15 +253,15 @@ body.fullscreen-lock{overflow:hidden}
   </div>
   <div class="question">
     <div class="qmeta"><span>No. <b id="cNo">—</b> / 1400</span><span id="cardPosition">1 / 1400</span><button class="small-btn subtle fullscreen-toggle" type="button">⛶ 全画面表示</button></div>
-    <div class="word" id="cardWord">believe</div><div class="pronunciation" id="cardKana"></div>
-    <div class="audio-row"><button id="cardAudio" class="green">🔊 発音</button><button id="toggleCardMeaning" class="primary">日本語を表示</button><button id="cardFavorite" class="subtle favorite-button">☆ お気に入り登録</button></div>
-    <div id="cardMeaning" class="reveal hidden"></div>
-    <div class="rating"><button id="cardKnow" class="green">思い出せた <kbd>1</kbd></button><button id="cardUnclear" class="danger">まだあやふや <kbd>2</kbd></button></div>
-    <div id="cardMessage" class="message" aria-live="polite"></div>
+    <div class="word card-word-tap" id="cardWord" role="button" tabindex="0" aria-controls="cardMeaning" aria-expanded="false">believe</div>
+    <div id="cardTapHint" class="card-tap-hint">英単語をタップして日本語訳を表示</div>
+    <div class="pronunciation" id="cardKana"></div>
+    <div class="audio-row"><button id="cardAudio" class="green">🔊 発音</button><button id="cardFavorite" class="subtle favorite-button">☆ お気に入り登録</button></div>
+    <div id="cardMeaning" class="card-translation hidden" aria-live="polite"></div>
+    <button id="toggleCardMeaning" class="primary card-meaning-toggle" type="button" aria-controls="cardMeaning" aria-expanded="false">日本語訳を表示</button>
     <div class="next-row"><button id="cardNext" class="primary">次の単語 <kbd>Space</kbd> →</button></div>
-    <div class="hint" style="text-align:center">キー操作：<kbd>Alt</kbd> + <kbd>J</kbd> 思い出せた　<kbd>Alt</kbd> + <kbd>K</kbd> まだあやふや　<kbd>Alt</kbd> + <kbd>L</kbd> 次の単語（Shift＋数字/Spaceも可）</div>
   </div>
-  <p class="notice">赤シート練習のコツ：英単語を見たら、意味を表示する前に必ず一度、自分で答えを思い出してみよう。</p>
+  <p class="notice">英単語をタップすると日本語訳が大きく表示されるよ。もう一度タップすると隠せるよ。</p>
 </section>
 
 <section id="reviewPanel" class="panel hidden">
@@ -335,7 +347,7 @@ function loadState(){
   }catch(e){return blankState();}
 }
 let S=loadState();
-let current=null, listenCurrent=null, cardPool=[], cardPos=0, cardFont=1, phase='asking', listenPhase='asking', sessionCount=0, activeTab='study', cardRated=false, studyQuestionInitialized=false;
+let current=null, listenCurrent=null, cardPool=[], cardPos=0, cardFont=1, phase='asking', listenPhase='asking', sessionCount=0, activeTab='study', studyQuestionInitialized=false;
 let studySeenThisRun=new Set(),listenSeenThisRun=new Set(),reviewQueue=[],reviewQueueIndex=0,reviewMode=false;
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){$('saveTag')&&($('saveTag').textContent='保存容量を確認');}}
 function wordRecord(w){
@@ -680,19 +692,40 @@ function renderCard(){
   const kind=$('cardPool').value;
   if(!cardPool.length||cardPos>=cardPool.length){
     const msg=!cardPool.length?(kind==='favorites'?'お気に入りに登録した単語はまだないよ。☆を押して登録してね。':kind==='unseen'?'この範囲の未挑戦単語はありません。':kind==='weak'?'苦手として記録された単語はありません。':'この範囲に表示できる単語はありません。'):'この単語セットを一巡したよ。もう一度見るときは「表示」を押してね。';
-    $('cNo').textContent='—';$('cardPosition').textContent=cardPool.length+' / '+cardPool.length;$('cardWord').textContent=cardPos>=cardPool.length&&cardPool.length?'一巡完了':'単語がありません';$('cardKana').textContent='';$('cardMeaning').classList.add('hidden');$('cardMessage').textContent=msg;$('cardMessage').className='message good';
-    $('cardKnow').disabled=true;$('cardUnclear').disabled=true;$('cardNext').disabled=true;$('toggleCardMeaning').disabled=true;updateFavoriteButtons();return;
+    $('cNo').textContent='—';$('cardPosition').textContent=cardPool.length+' / '+cardPool.length;
+    $('cardWord').textContent=cardPos>=cardPool.length&&cardPool.length?'一巡完了':'単語がありません';
+    $('cardKana').textContent='';$('cardMeaning').textContent='';$('cardMeaning').classList.add('hidden');
+    $('cardTapHint').textContent=msg;$('cardWord').setAttribute('aria-expanded','false');
+    $('toggleCardMeaning').textContent='日本語訳を表示';$('toggleCardMeaning').setAttribute('aria-expanded','false');
+    $('cardNext').disabled=true;$('toggleCardMeaning').disabled=true;$('cardAudio').disabled=true;updateFavoriteButtons();return;
   }
-  const w=cardPool[cardPos];updateFavoriteButtons();cardRated=false;$('cardKnow').disabled=false;$('cardUnclear').disabled=false;$('cardNext').disabled=false;$('toggleCardMeaning').disabled=false;$('cardMessage').textContent='';$('cardPosition').textContent=(cardPos+1)+' / '+cardPool.length;$('cNo').textContent=w.n;
-  $('cardWord').textContent=w.w;$('cardKana').textContent='カタカナ発音（目安）：'+KANA[w.n-1];$('cardWord').style.fontSize='clamp('+(30*cardFont)+'px, '+(7*cardFont)+'vw, '+(55*cardFont)+'px)';
-  $('cardMeaning').textContent=w.m;$('cardMeaning').classList.add('hidden');$('toggleCardMeaning').textContent='日本語を表示';
-  $('cardKnow').onclick=()=>{if(cardRated)return;cardRated=true;finish(w,true,'card');$('cardKnow').disabled=true;$('cardUnclear').disabled=true;$('cardMessage').textContent='✅「思い出せた」として記録したよ。次の単語へ進めるよ。';$('cardMessage').className='message good';};
-  $('cardUnclear').onclick=()=>{if(cardRated)return;cardRated=true;finish(w,false,'card');$('cardKnow').disabled=true;$('cardUnclear').disabled=true;$('cardMessage').textContent='📌「まだあやふや」として復習に記録したよ。';$('cardMessage').className='message bad';};
+  const w=cardPool[cardPos];updateFavoriteButtons();
+  $('cardNext').disabled=false;$('toggleCardMeaning').disabled=false;$('cardAudio').disabled=false;
+  $('cardPosition').textContent=(cardPos+1)+' / '+cardPool.length;$('cNo').textContent=w.n;
+  $('cardWord').textContent=w.w;
+  $('cardWord').style.fontSize='clamp('+(42*cardFont)+'px, '+(12*cardFont)+'vw, '+(92*cardFont)+'px)';
+  $('cardKana').textContent='カタカナ発音（目安）：'+KANA[w.n-1];
+  $('cardMeaning').textContent=w.m;$('cardMeaning').classList.add('hidden');
+  $('cardTapHint').textContent='英単語をタップして日本語訳を表示';
+  $('cardWord').setAttribute('aria-expanded','false');
+  $('toggleCardMeaning').textContent='日本語訳を表示';$('toggleCardMeaning').setAttribute('aria-expanded','false');
   $('cardAudio').onclick=()=>speak(w.w,.9);
 }
 function nextCard(){cardPos++;renderCard();updateHeader();}
 $('loadCards').onclick=loadCardDeck;$('cardNext').onclick=nextCard;
-$('toggleCardMeaning').onclick=()=>{$('cardMeaning').classList.toggle('hidden');$('toggleCardMeaning').textContent=$('cardMeaning').classList.contains('hidden')?'日本語を表示':'日本語を隠す';};
+function toggleCardMeaning(){
+  const hidden=$('cardMeaning').classList.contains('hidden');
+  $('cardMeaning').classList.toggle('hidden',!hidden);
+  $('toggleCardMeaning').textContent=hidden?'日本語訳を隠す':'日本語訳を表示';
+  $('toggleCardMeaning').setAttribute('aria-expanded',hidden?'true':'false');
+  $('cardWord').setAttribute('aria-expanded',hidden?'true':'false');
+  $('cardTapHint').textContent=hidden?'もう一度タップすると日本語訳を隠せるよ':'英単語をタップして日本語訳を表示';
+}
+$('toggleCardMeaning').onclick=toggleCardMeaning;
+$('cardWord').onclick=toggleCardMeaning;
+$('cardWord').addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleCardMeaning();}
+});
 $('fontDown').onclick=()=>{cardFont=Math.max(.75,cardFont-.1);renderCard();};$('fontUp').onclick=()=>{cardFont=Math.min(1.4,cardFont+.1);renderCard();};
 window.addEventListener('keydown',e=>{
   if(e.repeat||e.ctrlKey||e.metaKey)return;
@@ -706,9 +739,7 @@ window.addEventListener('keydown',e=>{
   const advance=(e.shiftKey&&e.code==='Space')||(e.altKey&&(e.code==='KeyL'||e.key.toLowerCase()==='l'));
   if(!remember&&!unclear&&!advance)return;
   if(activeTab==='cards'){
-    if(remember&&!cardRated){e.preventDefault();e.stopPropagation();$('cardKnow').click();}
-    else if(unclear&&!cardRated){e.preventDefault();e.stopPropagation();$('cardUnclear').click();}
-    else if(advance){e.preventDefault();e.stopPropagation();$('cardNext').click();}
+    if(advance){e.preventDefault();e.stopPropagation();$('cardNext').click();}
   }else if(activeTab==='study'){
     if(remember&&!$('selfRate').classList.contains('hidden')&&!$('markGood').disabled){e.preventDefault();e.stopPropagation();$('markGood').click();}
     else if(unclear&&!$('selfRate').classList.contains('hidden')&&!$('markBad').disabled){e.preventDefault();e.stopPropagation();$('markBad').click();}
