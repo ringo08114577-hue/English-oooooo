@@ -711,7 +711,7 @@ function renderCard(){
   $('toggleCardMeaning').textContent='日本語訳を表示';$('toggleCardMeaning').setAttribute('aria-expanded','false');
   $('cardAudio').onclick=()=>speak(w.w,.9);
 }
-function nextCard(){cardPos++;renderCard();updateHeader();}
+function nextCard(){cardPos++;renderCard();updateHeader();const nextWord=cardPool[cardPos];if(nextWord)speak(nextWord.w,.9);}
 $('loadCards').onclick=loadCardDeck;$('cardNext').onclick=nextCard;
 function toggleCardMeaning(){
   const hidden=$('cardMeaning').classList.contains('hidden');
