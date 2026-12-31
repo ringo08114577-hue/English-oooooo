@@ -653,11 +653,18 @@ function showInputModeWord(){
   scheduleInputModeTimers(token,revealMs,totalMs);
   setInputModeControls();
   speakWithRecovery(w.w,'en-US',0.9,()=>{
-    if(token===inputModeToken&&inputModeActive&&!inputModePaused)
-      $('inputModeStatus').textContent=$('inputModeMeaning').classList.contains('hidden')?'発音を聞いて、意味を考えよう':'意味を確認しよう';
+    if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
+    $('inputModeStatus').textContent='日本語の意味を読み上げ中…';
+    speakWithRecovery(w.m,'ja-JP',0.96,()=>{
+      if(token===inputModeToken&&inputModeActive&&!inputModePaused)
+        $('inputModeStatus').textContent=$('inputModeMeaning').classList.contains('hidden')?'発音を聞いて、意味を考えよう':'意味を確認しよう';
+    },()=>{
+      if(token===inputModeToken&&inputModeActive)
+        $('inputModeStatus').textContent='日本語音声を再生できなかったよ。端末の日本語読み上げ音声を確認してね。';
+    });
   },()=>{
     if(token===inputModeToken&&inputModeActive)
-      $('inputModeStatus').textContent='音声を再生できなかったよ。🔊もう一度を押してね。';
+      $('inputModeStatus').textContent='英語音声を再生できなかったよ。🔊もう一度を押してね。';
   });
 }
 function startInputMode(){
