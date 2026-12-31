@@ -597,7 +597,7 @@ let inputModeRevealTimer=null,inputModeNextTimer=null,inputModeRevealDue=0,input
 let inputModeRevealRemaining=0,inputModeNextRemaining=0,inputModeToken=0;
 function clearInputModeTimers(){
   if(inputModeRevealTimer){clearTimeout(inputModeRevealTimer);inputModeRevealTimer=null;}
-  if(inputModeNextTimer){clearInterval(inputModeNextTimer);inputModeNextTimer=null;}
+  if(inputModeNextTimer){clearTimeout(inputModeNextTimer);inputModeNextTimer=null;}
 }
 function setInputModeControls(){
   $('inputModePause').disabled=!inputModeActive;
@@ -625,20 +625,14 @@ function scheduleInputModeTimers(token,revealMs,nextMs){
     inputModeRevealTimer=setTimeout(()=>showInputModeMeaning(token),inputModeRevealRemaining);
   }else showInputModeMeaning(token);
   inputModeNextDue=Date.now()+inputModeNextRemaining;
-  // setTimeoutだけに依存せず、短い間隔で時刻を確認して自動送りを確実に実行する
-  inputModeNextTimer=setInterval(()=>{
-    if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
-    if(Date.now()<inputModeNextDue)return;
-    clearInterval(inputModeNextTimer);inputModeNextTimer=null;inputModeNextRemaining=0;
-    if(inputModeIndex>=inputModeQueue.length-1){
-      inputModeActive=false;inputModePaused=false;clearInputModeTimers();
-      $('inputModePosition').textContent=inputModeQueue.length+'語 完了';
-      $('inputModeStatus').textContent='最後まで完了したよ。「スタート」を押すと最初から再生できるよ。';
-      setInputModeControls();return;
-    }
-    inputModeIndex++;
-    showInputModeWord();
-  },200);
+  // 指定時間が経過したら、自動送りと同じ共通処理を直接呼び出す
+  inputModeNextTimer=setTimeout(()=>{
+    inputModeNextTimer=null;
+    if(token!==inputModeToken||!inputModeActive)return;
+    if(inputModePaused){inputModeNextRemaining=0;inputModeNextDue=0;return;}
+    inputModeNextRemaining=0;
+    nextInputModeWord();
+  },inputModeNextRemaining);
 }
 function showInputModeWord(){
   if(!inputModeQueue.length)return;
