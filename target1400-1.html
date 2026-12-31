@@ -597,7 +597,7 @@ let inputModeRevealTimer=null,inputModeNextTimer=null,inputModeRevealDue=0,input
 let inputModeRevealRemaining=0,inputModeNextRemaining=0,inputModeToken=0;
 function clearInputModeTimers(){
   if(inputModeRevealTimer){clearTimeout(inputModeRevealTimer);inputModeRevealTimer=null;}
-  if(inputModeNextTimer){clearTimeout(inputModeNextTimer);inputModeNextTimer=null;}
+  if(inputModeNextTimer){clearInterval(inputModeNextTimer);inputModeNextTimer=null;}
 }
 function setInputModeControls(){
   $('inputModePause').disabled=!inputModeActive;
@@ -625,11 +625,11 @@ function scheduleInputModeTimers(token,revealMs,nextMs){
     inputModeRevealTimer=setTimeout(()=>showInputModeMeaning(token),inputModeRevealRemaining);
   }else showInputModeMeaning(token);
   inputModeNextDue=Date.now()+inputModeNextRemaining;
-  inputModeNextTimer=setTimeout(()=>{
-    inputModeNextTimer=null;
-    if(token!==inputModeToken||!inputModeActive)return;
-    // タイマー発火と一時停止が重なった場合、再開時にすぐ次へ進めるよう残り時間を保持する
-    if(inputModePaused){inputModeNextRemaining=0;inputModeNextDue=0;return;}
+  // setTimeoutだけに依存せず、短い間隔で時刻を確認して自動送りを確実に実行する
+  inputModeNextTimer=setInterval(()=>{
+    if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
+    if(Date.now()<inputModeNextDue)return;
+    clearInterval(inputModeNextTimer);inputModeNextTimer=null;inputModeNextRemaining=0;
     if(inputModeIndex>=inputModeQueue.length-1){
       inputModeActive=false;inputModePaused=false;clearInputModeTimers();
       $('inputModePosition').textContent=inputModeQueue.length+'語 完了';
@@ -638,7 +638,7 @@ function scheduleInputModeTimers(token,revealMs,nextMs){
     }
     inputModeIndex++;
     showInputModeWord();
-  },inputModeNextRemaining);
+  },200);
 }
 function showInputModeWord(){
   if(!inputModeQueue.length)return;
