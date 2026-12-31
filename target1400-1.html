@@ -593,11 +593,13 @@ $('readalongRepeat').onclick=repeatReadalong;
 $('readalongStop').onclick=()=>stopReadalong(true);
 
 let inputModeQueue=[],inputModeIndex=0,inputModeActive=false,inputModePaused=false;
-let inputModeRevealTimer=null,inputModeNextTimer=null,inputModeRevealDue=0,inputModeNextDue=0;
-let inputModeRevealRemaining=0,inputModeNextRemaining=0,inputModeToken=0;
+let inputModeTimer=null,inputModeTimerDue=0,inputModeTimerRemaining=0;
+let inputModeTimerAction=null,inputModePendingSpeechCompletion=null,inputModeToken=0;
 function clearInputModeTimers(){
-  if(inputModeRevealTimer){clearTimeout(inputModeRevealTimer);inputModeRevealTimer=null;}
-  if(inputModeNextTimer){clearTimeout(inputModeNextTimer);inputModeNextTimer=null;}
+  if(inputModeTimer){clearTimeout(inputModeTimer);inputModeTimer=null;}
+  inputModeTimerDue=0;
+  inputModeTimerRemaining=0;
+  inputModeTimerAction=null;
 }
 function setInputModeControls(){
   $('inputModePause').disabled=!inputModeActive;
@@ -607,36 +609,57 @@ function setInputModeControls(){
   $('inputModeRepeat').disabled=!inputModeQueue.length;
   $('inputModeStop').disabled=!inputModeActive&&!inputModePaused;
 }
-function showInputModeMeaning(token){
+function scheduleInputModeTimer(token,delayMs,action){
+  if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
+  if(inputModeTimer)clearTimeout(inputModeTimer);
+  inputModeTimerAction=action;
+  inputModeTimerRemaining=Math.max(0,delayMs);
+  inputModeTimerDue=Date.now()+inputModeTimerRemaining;
+  inputModeTimer=setTimeout(()=>{
+    inputModeTimer=null;
+    inputModeTimerDue=0;
+    inputModeTimerRemaining=0;
+    const nextAction=inputModeTimerAction;
+    inputModeTimerAction=null;
+    if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
+    if(typeof nextAction==='function')nextAction();
+  },inputModeTimerRemaining);
+}
+function completeInputModeSpeech(token,action){
   if(token!==inputModeToken||!inputModeActive)return;
+  if(inputModePaused){
+    inputModePendingSpeechCompletion=action;
+    return;
+  }
+  action();
+}
+function showInputModeMeaning(token){
+  if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
   const w=inputModeQueue[inputModeIndex];if(!w)return;
   $('inputModeMeaning').textContent=w.m;
   $('inputModeMeaning').classList.remove('hidden');
   $('inputModeHint').textContent='日本語訳を確認しよう';
-  $('inputModeStatus').textContent='意味を表示中。次の単語へ自動で進むよ。';
-  inputModeRevealRemaining=0;inputModeRevealTimer=null;
-}
-function scheduleInputModeTimers(token,revealMs,nextMs){
-  if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
-  inputModeRevealRemaining=Math.max(0,revealMs);
-  inputModeNextRemaining=Math.max(0,nextMs);
-  if(inputModeRevealRemaining>0){
-    inputModeRevealDue=Date.now()+inputModeRevealRemaining;
-    inputModeRevealTimer=setTimeout(()=>showInputModeMeaning(token),inputModeRevealRemaining);
-  }else showInputModeMeaning(token);
-  inputModeNextDue=Date.now()+inputModeNextRemaining;
-  // 指定時間が経過したら、自動送りと同じ共通処理を直接呼び出す
-  inputModeNextTimer=setTimeout(()=>{
-    inputModeNextTimer=null;
-    if(token!==inputModeToken||!inputModeActive)return;
-    if(inputModePaused){inputModeNextRemaining=0;inputModeNextDue=0;return;}
-    inputModeNextRemaining=0;
-    nextInputModeWord();
-  },inputModeNextRemaining);
+  $('inputModeStatus').textContent='日本語音声を再生中…';
+  speakWithRecovery(w.m,'ja-JP',0.96,()=>{
+    completeInputModeSpeech(token,()=>{
+      if(token!==inputModeToken||!inputModeActive)return;
+      $('inputModeStatus').textContent='意味を確認中。次の単語まで待機するよ。';
+      const waitMs=Math.max(1000,Number($('inputModeInterval').value)||6)*1000;
+      scheduleInputModeTimer(token,waitMs,()=>nextInputModeWord());
+    });
+  },()=>{
+    completeInputModeSpeech(token,()=>{
+      if(token!==inputModeToken||!inputModeActive)return;
+      $('inputModeStatus').textContent='日本語音声を再生できなかったよ。次の単語へ進むね。';
+      const waitMs=Math.max(1000,Number($('inputModeInterval').value)||6)*1000;
+      scheduleInputModeTimer(token,waitMs,()=>nextInputModeWord());
+    });
+  });
 }
 function showInputModeWord(){
   if(!inputModeQueue.length)return;
   clearInputModeTimers();
+  inputModePendingSpeechCompletion=null;
   cancelSpeechPlayback();
   inputModeToken++;
   inputModeActive=true;inputModePaused=false;
@@ -647,23 +670,21 @@ function showInputModeWord(){
   $('inputModeMeaning').classList.add('hidden');
   $('inputModeHint').textContent='まずは英単語を見て、意味を思い浮かべよう';
   $('inputModeStatus').textContent='英語音声を再生中…';
-  const revealMs=Math.max(0,Number($('inputModeRevealDelay').value)||2)*1000;
-  const totalMs=Math.max(1000,Number($('inputModeInterval').value)||6)*1000;
-  scheduleInputModeTimers(token,revealMs,totalMs);
   setInputModeControls();
   speakWithRecovery(w.w,'en-US',0.9,()=>{
-    if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
-    $('inputModeStatus').textContent='日本語の意味を読み上げ中…';
-    speakWithRecovery(w.m,'ja-JP',0.96,()=>{
-      if(token===inputModeToken&&inputModeActive&&!inputModePaused)
-        $('inputModeStatus').textContent=$('inputModeMeaning').classList.contains('hidden')?'発音を聞いて、意味を考えよう':'意味を確認しよう';
-    },()=>{
-      if(token===inputModeToken&&inputModeActive)
-        $('inputModeStatus').textContent='日本語音声を再生できなかったよ。端末の日本語読み上げ音声を確認してね。';
+    completeInputModeSpeech(token,()=>{
+      if(token!==inputModeToken||!inputModeActive)return;
+      $('inputModeStatus').textContent='英語音声が終わったよ。日本語訳の表示を待っているよ。';
+      const revealMs=Math.max(0,Number($('inputModeRevealDelay').value)||2)*1000;
+      scheduleInputModeTimer(token,revealMs,()=>showInputModeMeaning(token));
     });
   },()=>{
-    if(token===inputModeToken&&inputModeActive)
-      $('inputModeStatus').textContent='英語音声を再生できなかったよ。🔊もう一度を押してね。';
+    completeInputModeSpeech(token,()=>{
+      if(token!==inputModeToken||!inputModeActive)return;
+      $('inputModeStatus').textContent='英語音声を再生できなかったよ。日本語訳の表示に進むね。';
+      const revealMs=Math.max(0,Number($('inputModeRevealDelay').value)||2)*1000;
+      scheduleInputModeTimer(token,revealMs,()=>showInputModeMeaning(token));
+    });
   });
 }
 function startInputMode(){
@@ -697,6 +718,7 @@ function startInputMode(){
 }
 function stopInputMode(updateStatus=true){
   clearInputModeTimers();
+  inputModePendingSpeechCompletion=null;
   inputModeToken++;
   inputModeActive=false;inputModePaused=false;
   cancelSpeechPlayback();
@@ -706,16 +728,24 @@ function stopInputMode(updateStatus=true){
 function toggleInputModePause(){
   if(!inputModeActive&&!inputModePaused)return;
   if(!inputModePaused){
-    const nowTime=Date.now();
-    inputModeRevealRemaining=inputModeRevealTimer?Math.max(0,inputModeRevealDue-nowTime):0;
-    inputModeNextRemaining=inputModeNextTimer?Math.max(0,inputModeNextDue-nowTime):0;
-    clearInputModeTimers();inputModePaused=true;
+    if(inputModeTimer){
+      inputModeTimerRemaining=Math.max(0,inputModeTimerDue-Date.now());
+      clearTimeout(inputModeTimer);
+      inputModeTimer=null;
+      inputModeTimerDue=0;
+    }
+    inputModePaused=true;
     try{window.speechSynthesis.pause();}catch(e){}
     $('inputModeStatus').textContent='一時停止中';
   }else{
     inputModePaused=false;
     try{window.speechSynthesis.resume();}catch(e){}
-    scheduleInputModeTimers(inputModeToken,inputModeRevealRemaining,inputModeNextRemaining);
+    const pending=inputModePendingSpeechCompletion;
+    inputModePendingSpeechCompletion=null;
+    if(typeof pending==='function')pending();
+    else if(inputModeTimerAction){
+      scheduleInputModeTimer(inputModeToken,inputModeTimerRemaining,inputModeTimerAction);
+    }
     $('inputModeStatus').textContent='再生を再開したよ。';
   }
   setInputModeControls();
