@@ -262,6 +262,9 @@ body.fullscreen-lock{overflow:hidden}
   </div>
   <div class="filters">
     <div class="field"><label for="inputModePool">対象の単語</label><select id="inputModePool"><option value="all">全単語</option><option value="favorites">お気に入り</option><option value="superFavorites">💖 めっちゃお気に入り</option></select></div>
+    <div class="field"><label for="inputModeRange">出題範囲</label><select id="inputModeRange"><option value="recommended" selected>おすすめ（501〜900）</option><option value="all">全範囲</option><option value="custom">番号を指定</option></select></div>
+    <div class="field"><label for="inputModeFrom">何番から</label><input id="inputModeFrom" type="number" min="1" value="501" inputmode="numeric"></div>
+    <div class="field"><label for="inputModeTo">何番まで</label><input id="inputModeTo" type="number" min="1" value="900" inputmode="numeric"></div>
     <div class="field"><label for="inputModeSort">順番</label><select id="inputModeSort"><option value="number">番号順</option><option value="random">ランダム</option></select></div>
     <div class="field"><label for="inputModeRevealDelay">意味が出るまで</label><select id="inputModeRevealDelay"><option value="1">1秒</option><option value="2" selected>2秒</option><option value="3">3秒</option></select></div>
     <div class="field"><label for="inputModeInterval">次の単語まで</label><select id="inputModeInterval"><option value="4">4秒</option><option value="5">5秒</option><option value="6" selected>6秒</option><option value="8">8秒</option></select></div>
@@ -673,7 +676,15 @@ function startInputMode(){
   if(!('speechSynthesis' in window)){alert('このブラウザでは音声読み上げを利用できません。');return;}
   stopInputMode(false);
   const pool=$('inputModePool').value;
-  inputModeQueue=WORDS.filter(w=>pool==='favorites'?isFavorite(w):pool==='superFavorites'?isSuperFavorite(w):true);
+  const range=$('inputModeRange').value;
+  let from=1,to=Number.MAX_SAFE_INTEGER;
+  if(range==='recommended'){from=501;to=900;}
+  else if(range==='custom'){
+    from=Math.max(1,Math.floor(Number($('inputModeFrom').value)||1));
+    to=Math.max(1,Math.floor(Number($('inputModeTo').value)||1));
+    if(from>to){alert('番号の範囲を確認してね。「何番から」は「何番まで」以下にしてね。');return;}
+  }
+  inputModeQueue=WORDS.filter(w=>(pool==='favorites'?isFavorite(w):pool==='superFavorites'?isSuperFavorite(w):true)&&w.n>=from&&w.n<=to);
   if($('inputModeSort').value==='random'){
     for(let i=inputModeQueue.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
