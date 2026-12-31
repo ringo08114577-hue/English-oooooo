@@ -620,9 +620,18 @@ function scheduleInputModeTimer(token,delayMs,action){
     inputModeTimerDue=0;
     inputModeTimerRemaining=0;
     inputModeTimerCallback=null;
-    if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
+    const tokenOK=token===inputModeToken;
+    const activeOK=inputModeActive;
+    const pausedNow=inputModePaused;
+    if(!tokenOK||!activeOK||pausedNow){
+      $('inputModeStatus').textContent='自動送り診断：タイマー終了。ただし条件で停止（token一致='+tokenOK+' / 再生中='+activeOK+' / 一時停止='+pausedNow+'）';
+      console.warn('Input mode auto-advance blocked',{token, currentToken:inputModeToken, inputModeActive, inputModePaused});
+      return;
+    }
+    $('inputModeStatus').textContent='自動送り診断：タイマー終了・条件OK。次の単語へ移動中…';
     try{
       if(typeof action==='function')action();
+      else $('inputModeStatus').textContent='自動送り診断：実行する処理がありません。';
     }catch(error){
       $('inputModeStatus').textContent='自動送りでエラーが発生したよ。手動の「次の単語」を使ってね。';
       console.error('Input mode auto-advance error:',error);
@@ -763,7 +772,10 @@ function toggleInputModePause(){
   setInputModeControls();
 }
 function nextInputModeWord(){
-  if(!inputModeQueue.length)return;
+  if(!inputModeQueue.length){
+    $('inputModeStatus').textContent='自動送り診断：次へ進む処理は呼ばれたが、単語リストが空です。';
+    return;
+  }
   if(inputModeIndex>=inputModeQueue.length-1){
     inputModeActive=false;inputModePaused=false;clearInputModeTimers();cancelSpeechPlayback();
     $('inputModeStatus').textContent='最後の単語だよ。最初から再生するともう一周できるよ。';
