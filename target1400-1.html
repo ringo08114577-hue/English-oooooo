@@ -594,12 +594,12 @@ $('readalongStop').onclick=()=>stopReadalong(true);
 
 let inputModeQueue=[],inputModeIndex=0,inputModeActive=false,inputModePaused=false;
 let inputModeTimer=null,inputModeTimerDue=0,inputModeTimerRemaining=0;
-let inputModeTimerAction=null,inputModePendingSpeechCompletion=null,inputModeToken=0;
+let inputModeTimerCallback=null,inputModePendingSpeechCompletion=null,inputModeToken=0;
 function clearInputModeTimers(){
   if(inputModeTimer){clearTimeout(inputModeTimer);inputModeTimer=null;}
   inputModeTimerDue=0;
   inputModeTimerRemaining=0;
-  inputModeTimerAction=null;
+  inputModeTimerCallback=null;
 }
 function setInputModeControls(){
   $('inputModePause').disabled=!inputModeActive;
@@ -612,18 +612,24 @@ function setInputModeControls(){
 function scheduleInputModeTimer(token,delayMs,action){
   if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
   if(inputModeTimer)clearTimeout(inputModeTimer);
-  inputModeTimerAction=action;
   inputModeTimerRemaining=Math.max(0,delayMs);
   inputModeTimerDue=Date.now()+inputModeTimerRemaining;
-  inputModeTimer=setTimeout(()=>{
+  // 実行する関数をタイマーのクロージャーに保持し、別処理による参照の消失を防ぐ
+  const callback=()=>{
     inputModeTimer=null;
     inputModeTimerDue=0;
     inputModeTimerRemaining=0;
-    const nextAction=inputModeTimerAction;
-    inputModeTimerAction=null;
+    inputModeTimerCallback=null;
     if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
-    if(typeof nextAction==='function')nextAction();
-  },inputModeTimerRemaining);
+    try{
+      if(typeof action==='function')action();
+    }catch(error){
+      $('inputModeStatus').textContent='自動送りでエラーが発生したよ。手動の「次の単語」を使ってね。';
+      console.error('Input mode auto-advance error:',error);
+    }
+  };
+  inputModeTimerCallback=callback;
+  inputModeTimer=setTimeout(callback,inputModeTimerRemaining);
 }
 function completeInputModeSpeech(token,action){
   if(token!==inputModeToken||!inputModeActive)return;
@@ -743,8 +749,14 @@ function toggleInputModePause(){
     const pending=inputModePendingSpeechCompletion;
     inputModePendingSpeechCompletion=null;
     if(typeof pending==='function')pending();
-    else if(inputModeTimerAction){
-      scheduleInputModeTimer(inputModeToken,inputModeTimerRemaining,inputModeTimerAction);
+    else if(inputModeTimerCallback){
+      const remaining=inputModeTimerRemaining;
+      const callback=inputModeTimerCallback;
+      // 一時停止前の処理を残り時間から再開する
+      if(inputModeTimer)clearTimeout(inputModeTimer);
+      inputModeTimer=null;
+      inputModeTimerCallback=null;
+      scheduleInputModeTimer(inputModeToken,remaining,callback);
     }
     $('inputModeStatus').textContent='再生を再開したよ。';
   }
