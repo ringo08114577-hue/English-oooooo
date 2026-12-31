@@ -624,7 +624,9 @@ function scheduleInputModeTimers(token,revealMs,nextMs){
   inputModeNextDue=Date.now()+inputModeNextRemaining;
   inputModeNextTimer=setTimeout(()=>{
     inputModeNextTimer=null;
-    if(token!==inputModeToken||!inputModeActive||inputModePaused)return;
+    if(token!==inputModeToken||!inputModeActive)return;
+    // タイマー発火と一時停止が重なった場合、再開時にすぐ次へ進めるよう残り時間を保持する
+    if(inputModePaused){inputModeNextRemaining=0;inputModeNextDue=0;return;}
     if(inputModeIndex>=inputModeQueue.length-1){
       inputModeActive=false;inputModePaused=false;clearInputModeTimers();
       $('inputModePosition').textContent=inputModeQueue.length+'語 完了';
